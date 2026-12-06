@@ -415,7 +415,7 @@
     scene.add(hemiLight);
 
     const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
-    sunLight.position.set(28, 45, 32);
+    sunLight.position.set(-24, 42, -32);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
     sunLight.shadow.camera.near = 5;
@@ -580,18 +580,18 @@
         const fW = [u0 + d + w, v0 + d, d, h];
         const fU = [u0 + d, v0, w, d];
         const fD = [u0 + d + w, v0, w, d];
-        // Bedrock -Z is character front; in our viewer we flip Z so front faces +Z camera cleanly
-        setFaceUVs(uvAttr, 4, mir ? fN[0] + fN[2] : fN[0], fN[1], mir ? -fN[2] : fN[2], fN[3], texW, texH); // front (+Z)
-        setFaceUVs(uvAttr, 5, mir ? fS[0] + fS[2] : fS[0], fS[1], mir ? -fS[2] : fS[2], fS[3], texW, texH); // back (-Z)
-        setFaceUVs(uvAttr, 0, mir ? fE[0] + fE[2] : fE[0], fE[1], mir ? -fE[2] : fE[2], fE[3], texW, texH); // +X
-        setFaceUVs(uvAttr, 1, mir ? fW[0] + fW[2] : fW[0], fW[1], mir ? -fW[2] : fW[2], fW[3], texW, texH); // -X
+        // Native Bedrock coordinates: -Z = north (front), +Z = south (back), +X = east (left), -X = west (right)
+        setFaceUVs(uvAttr, 5, mir ? fN[0] + fN[2] : fN[0], fN[1], mir ? -fN[2] : fN[2], fN[3], texW, texH); // -Z north (front)
+        setFaceUVs(uvAttr, 4, mir ? fS[0] + fS[2] : fS[0], fS[1], mir ? -fS[2] : fS[2], fS[3], texW, texH); // +Z south (back)
+        setFaceUVs(uvAttr, 0, mir ? fE[0] + fE[2] : fE[0], fE[1], mir ? -fE[2] : fE[2], fE[3], texW, texH); // +X east
+        setFaceUVs(uvAttr, 1, mir ? fW[0] + fW[2] : fW[0], fW[1], mir ? -fW[2] : fW[2], fW[3], texW, texH); // -X west
         setFaceUVs(uvAttr, 2, fU[0], fU[1], fU[2], fU[3], texW, texH);
         setFaceUVs(uvAttr, 3, fD[0], fD[1], fD[2], fD[3], texW, texH);
       } else if (u && typeof u === "object") {
-        // Mapping Bedrock north(-Z) -> +Z front, south(+Z) -> -Z back, east(+X)->+X, west(-X)->-X
+        // Native Bedrock face mapping: north(-Z -> 5), south(+Z -> 4), east(+X -> 0), west(-X -> 1), up(+Y -> 2), down(-Y -> 3)
         const mapFaces = [
-          [4, u.north],
-          [5, u.south],
+          [5, u.north],
+          [4, u.south],
           [0, u.east],
           [1, u.west],
           [2, u.up],
@@ -622,21 +622,21 @@
       mesh.userData.isGlow = isGlow;
       mesh.userData.hasMirrorBug = hasMirrorBug;
 
-      // Position in viewer coords (mirror Z so Bedrock -Z front faces +Z camera)
+      // Exact native Bedrock coordinates (zero Z mirroring, exact 1:1 proportions)
       const cx = ox + sx / 2;
       const cy = oy + sy / 2;
-      const cz = -(oz + sz / 2);
+      const cz = oz + sz / 2;
 
       if (cube.rotation) {
         const pivot = cube.pivot || [ox + sx / 2, oy + sy / 2, oz + sz / 2];
-        const px = pivot[0], py = pivot[1], pz = -pivot[2];
+        const px = pivot[0], py = pivot[1], pz = pivot[2];
         const holder = new THREE.Group();
         holder.position.set(px, py, pz);
         const [rx, ry, rz] = cube.rotation;
         holder.rotation.order = "ZYX";
         holder.rotation.set(
           THREE.MathUtils.degToRad(-rx),
-          THREE.MathUtils.degToRad(-ry),
+          THREE.MathUtils.degToRad(ry),
           THREE.MathUtils.degToRad(-rz)
         );
         mesh.position.set(cx - px, cy - py, cz - pz);
@@ -716,12 +716,12 @@
         const g = new THREE.Group();
         g.name = b.name;
         const p = b.pivot || [0, 0, 0];
-        pivotMap[b.name] = [p[0], p[1], -p[2]];
+        pivotMap[b.name] = [p[0], p[1], p[2]];
         boneGroups[b.name] = g;
         const r = b.rotation || [0, 0, 0];
         g.rotation.order = "ZYX";
         const rx = THREE.MathUtils.degToRad(-r[0]);
-        const ry = THREE.MathUtils.degToRad(-r[1]);
+        const ry = THREE.MathUtils.degToRad(r[1]);
         const rz = THREE.MathUtils.degToRad(-r[2]);
         g.rotation.set(rx, ry, rz);
         boneBaseRot[b.name] = [rx, ry, rz];
@@ -757,6 +757,22 @@
       }
 
       scene.add(rootGroup);
+      // Auto-frame camera to true 1:1 bounding box of loaded model (handles 32u..90u rigs cleanly)
+      rootGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(rootGroup);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const maxDim = Math.max(size.x, size.y, size.z, 24);
+      orbit.modelHeight = size.y || 34;
+      orbit.modelCenterY = center.y || 17;
+      orbit.fitRadius = maxDim * 1.95;
+      orbit.target.set(center.x, center.y, center.z);
+      orbit.radius = orbit.fitRadius;
+      orbit.theta = Math.PI + 0.18; // Face Bedrock -Z front!
+      orbit.phi = 1.46;
+      updateCamera();
 
       // Update badges & bone list
       document.getElementById("modelSubtitle").textContent = label;
@@ -919,11 +935,14 @@
     document.querySelectorAll(".cam-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const m = btn.dataset.cam;
-        if (m === "front") { orbit.theta = 0; orbit.phi = 1.48; orbit.radius = 56; orbit.target.set(0, 16.5, 0); }
-        else if (m === "side") { orbit.theta = Math.PI / 2; orbit.phi = 1.48; orbit.radius = 56; orbit.target.set(0, 16.5, 0); }
-        else if (m === "back") { orbit.theta = Math.PI; orbit.phi = 1.48; orbit.radius = 56; orbit.target.set(0, 16.5, 0); }
-        else if (m === "head") { orbit.theta = 0.15; orbit.phi = 1.48; orbit.radius = 24; orbit.target.set(0, 27.5, 0); }
-        else if (m === "feet") { orbit.theta = Math.PI / 2; orbit.phi = 1.45; orbit.radius = 24; orbit.target.set(0, 4.5, 0); }
+        const h = orbit.modelHeight || 34;
+        const cy = orbit.modelCenterY || 17;
+        const rFit = orbit.fitRadius || 58;
+        if (m === "front") { orbit.theta = Math.PI; orbit.phi = 1.48; orbit.radius = rFit; orbit.target.set(0, cy, 0); }
+        else if (m === "side") { orbit.theta = -Math.PI / 2; orbit.phi = 1.48; orbit.radius = rFit; orbit.target.set(0, cy, 0); }
+        else if (m === "back") { orbit.theta = 0; orbit.phi = 1.48; orbit.radius = rFit; orbit.target.set(0, cy, 0); }
+        else if (m === "head") { orbit.theta = Math.PI + 0.12; orbit.phi = 1.48; orbit.radius = rFit * 0.42; orbit.target.set(0, h * 0.78, 0); }
+        else if (m === "feet") { orbit.theta = -Math.PI / 2; orbit.phi = 1.45; orbit.radius = rFit * 0.42; orbit.target.set(0, h * 0.15, 0); }
         updateCamera();
       });
     });
@@ -970,7 +989,7 @@
     function loadDemo() {
       const demoTex = new THREE.CanvasTexture(createDemoTextureCanvas());
       buildModel(createDemoModelJson(), demoTex, "内置二次元素体演示 · 拖入任意 YSM .zip 即可替换");
-      orbit.theta = 0.25; orbit.phi = 1.44; orbit.radius = 56; orbit.target.set(0, 16.5, 0);
+      orbit.theta = Math.PI + 0.18; orbit.phi = 1.46; orbit.radius = orbit.fitRadius || 58; orbit.target.set(0, orbit.modelCenterY || 17, 0);
       updateCamera();
     }
     document.getElementById("btnResetDemo").addEventListener("click", loadDemo);
