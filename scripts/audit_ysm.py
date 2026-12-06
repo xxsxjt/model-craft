@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """YSM Model Integrity Auditor & Auto-Fixer (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2).
 
-Checks an unpacked YSM directory or .zip archive for common in-game bugs & modern spec issues:
+Checks an unpacked YSM directory or .zip archive for common in-game bugs & quality issues:
   1. Orphan parent bones
   2. Per-Face UV cubes retaining `"mirror": true` (causes inverted lighting / black shadows in-game!)
   3. Out-of-bounds UV coordinates
-  4. Invisible held-item trap (RightHandLocator or its parent wrapper scaled to 0 by default in arm.animation.json)
-  5. Texture size, quadrant pixel usage, texel density (px/MC-unit), and YSM 2.6.5 semi-transparent pixel ratio
-  6. Modern spec: 2 manifest audit: animation slots (main/arm/fp_arm/extra/iss/slashblade/tac/tlm/im/parcool/carryon/swem),
-     animation_controllers, projectiles, vehicles, lang/, SlashBlade 4-locator completeness, and TLM BackpackLocator
+  4. Dangling animation controller references (controller references an animation missing from animation JSONs)
+  5. YSM 2.6.5 canonical slot key checks (`irons_spell_books`, `immersive_melodies`), SlashBlade 4-locator & TLM BackpackLocator checks
+  6. Invisible held-item trap (`RightHandLocator` scaled to 0 by default)
+  7. Texture size, quadrant pixel usage, texel density, YSM 2.6.5 semi-transparent pixel ratio, and geometry complexity warnings
 
 Usage:
   python3 scripts/audit_ysm.py <pack_dir_or_zip> [--fix]
@@ -30,24 +30,24 @@ def load_pack_files(path):
     if os.path.isdir(path):
         def read_bytes(rel):
             fp = os.path.join(path, rel)
-            return open(fp, 'rb').read() if os.path.exists(fp) else None
+            return open(fp, "rb").read() if os.path.exists(fp) else None
 
         def list_files():
             out = []
             for r, _, fs in os.walk(path):
                 for fn in fs:
-                    out.append(os.path.relpath(os.path.join(r, fn), path).replace('\\', '/'))
+                    out.append(os.path.relpath(os.path.join(r, fn), path).replace("\\", "/"))
             return sorted(out)
 
         return False, list_files, read_bytes
     elif zipfile.is_zipfile(path):
-        zf = zipfile.ZipFile(path, 'r')
+        zf = zipfile.ZipFile(path, "r")
         names = sorted(zf.namelist())
-        prefix = ''
-        if not any(n == 'ysm.json' for n in names):
+        prefix = ""
+        if not any(n == "ysm.json" for n in names):
             for n in names:
-                if n.endswith('/ysm.json'):
-                    prefix = n[:-len('ysm.json')]
+                if n.endswith("/ysm.json"):
+                    prefix = n[:-len("ysm.json")]
                     break
 
         def read_bytes(rel):
@@ -55,7 +55,7 @@ def load_pack_files(path):
             return zf.read(key) if key in zf.namelist() else None
 
         def list_files():
-            return [n[len(prefix):] for n in names if n.startswith(prefix) and not n.endswith('/')]
+            return [n[len(prefix):] for n in names if n.startswith(prefix) and not n.endswith("/")]
 
         return True, list_files, read_bytes
     else:
@@ -74,34 +74,34 @@ def audit_pack(path, auto_fix=False):
     warnings = []
 
     # 1. ysm.json
-    ysm_raw = read_bytes('ysm.json')
+    ysm_raw = read_bytes("ysm.json")
     if not ysm_raw:
         issues.append("Missing ysm.json")
         ysm = {}
     else:
-        ysm = json.loads(ysm_raw.decode('utf-8'), strict=False)
+        ysm = json.loads(ysm_raw.decode("utf-8"), strict=False)
 
-    spec_ver = ysm.get('spec', 'legacy')
-    files_sec = ysm.get('files', {})
-    player_sec = files_sec.get('player', {})
+    spec_ver = ysm.get("spec", "legacy")
+    files_sec = ysm.get("files", {})
+    player_sec = files_sec.get("player", {})
 
     # 2. Locate main model
-    main_rel = player_sec.get('model', {}).get('main', 'models/main.json')
+    main_rel = player_sec.get("model", {}).get("main", "models/main.json")
     main_raw = read_bytes(main_rel)
     if not main_raw:
         issues.append(f"Missing main model: {main_rel}")
         return issues, warnings
 
-    model = json.loads(main_raw.decode('utf-8'))
-    geo = model['minecraft:geometry'][0]
-    desc = geo['description']
-    uv_w = desc.get('texture_width', 256)
-    uv_h = desc.get('texture_height', 256)
-    bones = geo['bones']
-    bmap = {b['name']: b for b in bones}
+    model = json.loads(main_raw.decode("utf-8"))
+    geo = model["minecraft:geometry"][0]
+    desc = geo["description"]
+    uv_w = desc.get("texture_width", 256)
+    uv_h = desc.get("texture_height", 256)
+    bones = geo["bones"]
+    bmap = {b["name"]: b for b in bones}
 
     # Check orphan bones
-    orphans = [b['name'] for b in bones if b.get('parent') and b['parent'] not in bmap]
+    orphans = [b["name"] for b in bones if b.get("parent") and b["parent"] not in bmap]
     if orphans:
         issues.append(f"Orphan bones ({len(orphans)}): {orphans[:10]}")
 
@@ -109,19 +109,23 @@ def audit_pack(path, auto_fix=False):
     mirror_perface = []
     oob_uv = 0
     total_cubes = 0
+    angled_cubes = 0
     for b in bones:
-        for idx, c in enumerate(b.get('cubes', [])):
+        for idx, c in enumerate(b.get("cubes", [])):
             total_cubes += 1
-            u = c.get('uv')
-            if c.get('mirror') and isinstance(u, dict):
-                mirror_perface.append((b['name'], idx))
+            rot = c.get("rotation")
+            if rot and any(abs(v) > 0.1 for v in rot):
+                angled_cubes += 1
+            u = c.get("uv")
+            if c.get("mirror") and isinstance(u, dict):
+                mirror_perface.append((b["name"], idx))
                 if auto_fix:
-                    del c['mirror']
+                    del c["mirror"]
             if isinstance(u, dict):
                 for fd in u.values():
-                    if isinstance(fd, dict) and 'uv' in fd and 'uv_size' in fd:
-                        u0, v0 = fd['uv']
-                        uw, vh = fd['uv_size']
+                    if isinstance(fd, dict) and "uv" in fd and "uv_size" in fd:
+                        u0, v0 = fd["uv"]
+                        uw, vh = fd["uv_size"]
                         if min(u0, u0 + uw) < -0.5 or max(u0, u0 + uw) > uv_w + 0.5 or min(v0, v0 + vh) < -0.5 or max(v0, v0 + vh) > uv_h + 0.5:
                             oob_uv += 1
 
@@ -136,25 +140,70 @@ def audit_pack(path, auto_fix=False):
     if oob_uv > 0:
         warnings.append(f"Found {oob_uv} face UVs slightly outside [0..{uv_w}, 0..{uv_h}]")
 
-    if auto_fix and mirror_perface:
-        with open(os.path.join(path, main_rel), 'w', encoding='utf-8') as f:
-            json.dump(model, f, ensure_ascii=False, separators=(',', ':'))
+    if total_cubes < 60:
+        warnings.append(
+            f"Low geometry complexity ({total_cubes} cubes). Anime YSM models typically need 60+ sculpted cubes; "
+            "consider starting from `scripts/generate_base_rig.py` or adding layered hair/skirt drapery."
+        )
+    elif angled_cubes == 0:
+        warnings.append("Zero rotated/angled cubes detected; adding subtle angles to bangs and skirt panels improves silhouette.")
 
-    # 3. Check registered animations, controllers, projectiles, vehicles & mod locators
-    anim_map = player_sec.get('animation', {})
+    if auto_fix and mirror_perface:
+        with open(os.path.join(path, main_rel), "w", encoding="utf-8") as f:
+            json.dump(model, f, ensure_ascii=False, separators=(",", ":"))
+
+    # 3. Check registered animations, controllers, dangling controller refs, projectiles, vehicles & mod locators
+    anim_map = player_sec.get("animation", {})
     missing_refs = []
+    defined_anim_names = set()
     for slot, rel in anim_map.items():
-        if isinstance(rel, str) and rel not in file_set:
-            missing_refs.append(f"animation.{slot} -> {rel}")
-    for ctrl in player_sec.get('animation_controllers', []):
-        if isinstance(ctrl, str) and ctrl not in file_set:
-            missing_refs.append(f"animation_controller -> {ctrl}")
-    for section_name in ('projectiles', 'vehicles'):
+        if isinstance(rel, str):
+            if rel not in file_set:
+                missing_refs.append(f"animation.{slot} -> {rel}")
+            else:
+                araw = read_bytes(rel)
+                if araw:
+                    try:
+                        adata = json.loads(araw.decode("utf-8"), strict=False)
+                        defined_anim_names.update(adata.get("animations", {}).keys())
+                    except Exception as ex:
+                        issues.append(f"Invalid JSON in {rel}: {ex}")
+
+    # Warn on legacy short slot keys in YSM 2.6.5+
+    if "iss" in anim_map and "irons_spell_books" not in anim_map:
+        warnings.append("Legacy slot key `iss` used; YSM 2.6.5+ canonical manifest key is `irons_spell_books`.")
+    if "im" in anim_map and "immersive_melodies" not in anim_map:
+        warnings.append("Legacy slot key `im` used; YSM 2.6.5+ canonical manifest key is `immersive_melodies`.")
+
+    # Check controllers exist AND validate every animation name referenced inside controllers
+    dangling_ctrl_anims = []
+    for ctrl in player_sec.get("animation_controllers", []):
+        if isinstance(ctrl, str):
+            if ctrl not in file_set:
+                missing_refs.append(f"animation_controller -> {ctrl}")
+            else:
+                craw = read_bytes(ctrl)
+                if craw:
+                    try:
+                        cdata = json.loads(craw.decode("utf-8"), strict=False)
+                        for cname, cbody in cdata.get("animation_controllers", {}).items():
+                            for sname, sbody in cbody.get("states", {}).items():
+                                for ref in sbody.get("animations", []):
+                                    aname = ref if isinstance(ref, str) else (next(iter(ref.keys())) if isinstance(ref, dict) and ref else None)
+                                    if aname and aname not in defined_anim_names:
+                                        dangling_ctrl_anims.append(f"{ctrl}:{cname}.{sname} -> `{aname}`")
+                    except Exception as ex:
+                        issues.append(f"Invalid JSON in controller {ctrl}: {ex}")
+
+    if dangling_ctrl_anims:
+        issues.append(f"Dangling controller animation reference(s) ({len(dangling_ctrl_anims)}): {dangling_ctrl_anims[:8]}")
+
+    for section_name in ("projectiles", "vehicles"):
         entries = files_sec.get(section_name, [])
         if isinstance(entries, list):
             for idx, entry in enumerate(entries):
                 if isinstance(entry, dict):
-                    for field in ('model', 'texture', 'animation'):
+                    for field in ("model", "texture", "animation"):
                         val = entry.get(field)
                         if isinstance(val, str) and val not in file_set:
                             missing_refs.append(f"{section_name}[{idx}].{field} -> {val}")
@@ -162,8 +211,8 @@ def audit_pack(path, auto_fix=False):
         issues.append(f"Missing referenced files ({len(missing_refs)}): {missing_refs[:8]}")
 
     # SlashBlade 2.3+ 4-locator completeness check
-    if 'slashblade' in anim_map:
-        sb_req = ['BladeLocator', 'SheathLocator', 'LeftWaistLocator', 'RightWaistLocator']
+    if "slashblade" in anim_map:
+        sb_req = ["BladeLocator", "SheathLocator", "LeftWaistLocator", "RightWaistLocator"]
         sb_missing = [n for n in sb_req if n not in bmap]
         if sb_missing:
             warnings.append(
@@ -172,17 +221,17 @@ def audit_pack(path, auto_fix=False):
             )
 
     # Touhou Little Maid 2.4+ BackpackLocator check
-    if 'tlm' in anim_map and 'BackpackLocator' not in bmap:
+    if "tlm" in anim_map and "BackpackLocator" not in bmap:
         warnings.append("TLM (`tlm`) animation registered, but `BackpackLocator` bone not found in main model.")
 
     # 4. Check generic RightHandLocator invisible-weapon trap
-    arm_rel = anim_map.get('arm', 'animations/arm.animation.json')
+    arm_rel = anim_map.get("arm", "animations/arm.animation.json")
     arm_raw = read_bytes(arm_rel)
-    if arm_raw and 'RightHandLocator' in bmap:
-        arm_txt = arm_raw.decode('utf-8', errors='ignore')
-        rhl_parent = bmap['RightHandLocator'].get('parent', '')
-        for chk_bn in filter(None, ['RightHandLocator', rhl_parent]):
-            if f'"{chk_bn}"' in arm_txt and '==1)?1:0' in arm_txt.replace(' ', ''):
+    if arm_raw and "RightHandLocator" in bmap:
+        arm_txt = arm_raw.decode("utf-8", errors="ignore")
+        rhl_parent = bmap["RightHandLocator"].get("parent", "")
+        for chk_bn in filter(None, ["RightHandLocator", rhl_parent]):
+            if f'"{chk_bn}"' in arm_txt and "==1)?1:0" in arm_txt.replace(" ", ""):
                 warnings.append(
                     f"CHECK HELD WEAPON VISIBILITY: `{chk_bn}` uses a conditional scale expression in `{arm_rel}` "
                     "that hides vanilla weapons when its roaming toggle is 0. Verify a custom weapon bone is populated or invert the default."
@@ -190,19 +239,19 @@ def audit_pack(path, auto_fix=False):
                 break
 
     # 5. Texture, texel density & YSM 2.6.5 semi-transparency audit
-    tex_entries = player_sec.get('texture', [])
+    tex_entries = player_sec.get("texture", [])
     tex_rel = None
     if tex_entries:
         first = tex_entries[0]
-        tex_rel = first['uv'] if isinstance(first, dict) else first
+        tex_rel = first["uv"] if isinstance(first, dict) else first
     if not tex_rel:
-        tex_rel = next((f for f in files if f.endswith('.png') and 'textures/' in f), None)
+        tex_rel = next((f for f in files if f.endswith(".png") and "textures/" in f), None)
 
     tex_info = "N/A"
     if tex_rel:
         traw = read_bytes(tex_rel)
         if traw:
-            im = Image.open(io.BytesIO(traw)).convert('RGBA')
+            im = Image.open(io.BytesIO(traw)).convert("RGBA")
             tw, th = im.size
             sx, sy = tw / uv_w, th / uv_h
             arr = np.array(im)
@@ -223,17 +272,17 @@ def audit_pack(path, auto_fix=False):
             q_br = int(np.sum(a[hm:, wm:]))
             dens = []
             for b in bones:
-                for c in b.get('cubes', []):
-                    sz = c['size']
-                    u = c.get('uv')
+                for c in b.get("cubes", []):
+                    sz = c["size"]
+                    u = c.get("uv")
                     if isinstance(u, list):
                         dens.append(sx)
                     elif isinstance(u, dict):
                         for fn, fd in u.items():
-                            if not isinstance(fd, dict) or 'uv_size' not in fd:
+                            if not isinstance(fd, dict) or "uv_size" not in fd:
                                 continue
-                            uw, vh = abs(fd['uv_size'][0]), abs(fd['uv_size'][1])
-                            bw, bh = (abs(sz[0]), abs(sz[1])) if fn in ('north', 'south') else ((abs(sz[2]), abs(sz[1])) if fn in ('east', 'west') else (abs(sz[0]), abs(sz[2])))
+                            uw, vh = abs(fd["uv_size"][0]), abs(fd["uv_size"][1])
+                            bw, bh = (abs(sz[0]), abs(sz[1])) if fn in ("north", "south") else ((abs(sz[2]), abs(sz[1])) if fn in ("east", "west") else (abs(sz[0]), abs(sz[2])))
                             if bw > 0.25 and uw > 0:
                                 dens.append((uw * sx) / bw)
                             if bh > 0.25 and vh > 0:
@@ -246,20 +295,20 @@ def audit_pack(path, auto_fix=False):
                 f"density median={med_d:.2f} (~{16*med_d:.0f}x), p90={p90_d:.2f} (~{16*p90_d:.0f}x)"
             )
 
-    glow_cnt = sum(1 for b in bones if b['name'].startswith('ysmGlow'))
+    glow_cnt = sum(1 for b in bones if b["name"].startswith("ysmGlow"))
     anim_slots = sorted(anim_map.keys())
-    ctrl_cnt = len(player_sec.get('animation_controllers', []))
-    proj_cnt = len(files_sec.get('projectiles', [])) if isinstance(files_sec.get('projectiles'), list) else 0
-    veh_cnt = len(files_sec.get('vehicles', [])) if isinstance(files_sec.get('vehicles'), list) else 0
-    btns = len(ysm.get('properties', {}).get('extra_animation_buttons', []))
-    lang_path = files_sec.get('language_path', 'lang')
-    lang_files = [f for f in files if f.startswith(f"{lang_path}/") and f.endswith('.json')]
+    ctrl_cnt = len(player_sec.get("animation_controllers", []))
+    proj_cnt = len(files_sec.get("projectiles", [])) if isinstance(files_sec.get("projectiles"), list) else 0
+    veh_cnt = len(files_sec.get("vehicles", [])) if isinstance(files_sec.get("vehicles"), list) else 0
+    btns = len(ysm.get("properties", {}).get("extra_animation_buttons", []))
+    lang_path = files_sec.get("language_path", "lang")
+    lang_files = [f for f in files if f.startswith(f"{lang_path}/") and f.endswith(".json")]
 
     print(f"=== YSM AUDIT: {path} ===")
     print(f"  Name      : {ysm.get('metadata', {}).get('name', '(unnamed)')} (spec={spec_ver})")
-    print(f"  Geometry  : {len(bones)} bones ({glow_cnt} ysmGlow), {total_cubes} cubes, orphans={len(orphans)}")
+    print(f"  Geometry  : {len(bones)} bones ({glow_cnt} ysmGlow), {total_cubes} cubes ({angled_cubes} angled), orphans={len(orphans)}")
     print(f"  Texture   : {tex_info}")
-    print(f"  Animations: slots={anim_slots} | controllers={ctrl_cnt} | wheel_buttons={btns}")
+    print(f"  Animations: slots={anim_slots} | defined={len(defined_anim_names)} | controllers={ctrl_cnt} | wheel_buttons={btns}")
     print(f"  YSM 2.5+  : projectiles={proj_cnt}, vehicles={veh_cnt}, i18n={len(lang_files)} ({lang_files})")
     for w in warnings:
         print(f"  [WARN]  {w}")
@@ -272,12 +321,12 @@ def audit_pack(path, auto_fix=False):
 
 def main():
     ap = argparse.ArgumentParser(description="Audit and optionally auto-fix a YSM (2.3 - 2.6.5) model package.")
-    ap.add_argument('path', help="Path to unpacked YSM directory or .zip file")
-    ap.add_argument('--fix', action='store_true', help="Auto-fix Per-Face UV mirror flags in place")
+    ap.add_argument("path", help="Path to unpacked YSM directory or .zip file")
+    ap.add_argument("--fix", action="store_true", help="Auto-fix Per-Face UV mirror flags in place")
     args = ap.parse_args()
     issues, _ = audit_pack(args.path, auto_fix=args.fix)
     sys.exit(1 if issues else 0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

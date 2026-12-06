@@ -33,6 +33,7 @@ ysm-model-craft/
 ├── SECURITY.md                             # Security & CLI safety guarantees
 ├── .github/workflows/ci.yml                # GitHub Actions CI (syntax + synthetic unit tests)
 ├── scripts/
+│   ├── generate_base_rig.py                # 100% original AGPLv3 parametric anime base-rig generator (43 bones, 77 sculpted cubes, all locators, 256x256 texture)
 │   ├── audit_ysm.py                        # Integrity auditor & auto-fixer (orphans, Per-Face UV mirror shadows, invisible swords, semi-alpha FPS warning, SlashBlade/TLM locators, spec: 2 ref checks)
 │   ├── scaffold_animations.py              # Non-destructive CLI scaffolder (--iss / --tlm / --fp-arm / --lance / --combat-controller / --i18n / --all)
 │   ├── add_iss_hooks.py                    # Dedicated Iron's Spells 19-hook generator
@@ -59,6 +60,9 @@ ysm-model-craft/
 Requirements: Python 3.10+, `numpy`, `Pillow`.
 
 ```bash
+# 0. Start a brand-new anime YSM character with all 12 official animation modules
+python3 scripts/generate_base_rig.py my_character --name "My Character" --hair-color "#eef2f9" --outfit-primary "#b81d38" --with-all-animations
+
 # 1. Audit a YSM .zip or unpacked directory (and auto-fix Per-Face UV mirror shadows)
 python3 scripts/audit_ysm.py path/to/model.zip
 python3 scripts/audit_ysm.py path/to/unpacked_pack --fix

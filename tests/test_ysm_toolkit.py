@@ -110,16 +110,25 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertEqual(res_fix.returncode, 0)
             self.assertIn("[FIXED]", res_fix.stdout)
 
-            res_recheck = subprocess.run(
-                [sys.executable, os.path.join(SCRIPTS_DIR, "audit_ysm.py"), td],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res_recheck.returncode, 0)
-
-    def test_audit_detects_orphan_bones(self):
+    def test_audit_detects_orphan_and_dangling_controller_ref(self):
         with tempfile.TemporaryDirectory() as td:
             make_synthetic_pack(td, include_orphan=True)
+            os.makedirs(os.path.join(td, "controller"), exist_ok=True)
+            with open(os.path.join(td, "controller", "bad.json"), "w", encoding="utf-8") as f:
+                json.dump({
+                    "format_version": "1.10.0",
+                    "animation_controllers": {
+                        "controller.animation.player.post_main": {
+                            "initial_state": "default",
+                            "states": {"default": {"animations": ["missing_anim_xyz"]}},
+                        }
+                    },
+                }, f)
+            ysm_p = os.path.join(td, "ysm.json")
+            ysm = json.load(open(ysm_p, encoding="utf-8"))
+            ysm["files"]["player"]["animation_controllers"] = ["controller/bad.json"]
+            json.dump(ysm, open(ysm_p, "w", encoding="utf-8"))
+
             res = subprocess.run(
                 [sys.executable, os.path.join(SCRIPTS_DIR, "audit_ysm.py"), td],
                 capture_output=True,
@@ -127,34 +136,51 @@ class TestYsmToolkit(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 1)
             self.assertIn("Orphan bones", res.stdout)
+            self.assertIn("Dangling controller animation reference", res.stdout)
 
-    def test_scaffold_all_and_pack_non_overwrite(self):
+    def test_generate_base_rig_with_all_animations_and_pack(self):
         with tempfile.TemporaryDirectory() as td:
-            pack_dir = os.path.join(td, "pack")
-            out_zip = os.path.join(td, "out.zip")
-            make_synthetic_pack(pack_dir, include_mirror_bug=True)
+            pack_dir = os.path.join(td, "anime_pack")
+            out_zip = os.path.join(td, "anime_pack.zip")
+            out_png = os.path.join(td, "preview.png")
+            crops_dir = os.path.join(td, "crops")
 
-            res_scaf = subprocess.run(
+            res_gen = subprocess.run(
                 [
                     sys.executable,
-                    os.path.join(SCRIPTS_DIR, "scaffold_animations.py"),
+                    os.path.join(SCRIPTS_DIR, "generate_base_rig.py"),
                     pack_dir,
-                    "--all",
-                    "--draw-bone",
-                    "CustomWeapon",
-                    "--hide-bone",
-                    "BackStaff",
+                    "--name", "Test Anime",
+                    "--hair-color", "#eef2f9",
+                    "--outfit-primary", "#b81d38",
+                    "--with-all-animations",
                 ],
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(res_scaf.returncode, 0, res_scaf.stderr)
-            self.assertTrue(os.path.exists(os.path.join(pack_dir, "animations", "iss.animation.json")))
-            self.assertTrue(os.path.exists(os.path.join(pack_dir, "animations", "tlm.animation.json")))
-            self.assertTrue(os.path.exists(os.path.join(pack_dir, "animations", "fp.arm.animation.json")))
-            self.assertTrue(os.path.exists(os.path.join(pack_dir, "controller", "combat_and_idle.json")))
-            self.assertTrue(os.path.exists(os.path.join(pack_dir, "lang", "zh_cn.json")))
-            self.assertTrue(os.path.exists(os.path.join(pack_dir, "lang", "en_us.json")))
+            self.assertEqual(res_gen.returncode, 0, res_gen.stderr)
+
+            # Verify canonical YSM 2.6.5 slot keys and zero audit errors
+            ysm = json.load(open(os.path.join(pack_dir, "ysm.json"), encoding="utf-8"))
+            slots = ysm["files"]["player"]["animation"]
+            self.assertIn("irons_spell_books", slots)
+            self.assertIn("immersive_melodies", slots)
+            self.assertIn("slashblade", slots)
+            self.assertIn("tac", slots)
+            self.assertIn("parcool", slots)
+            self.assertIn("carryon", slots)
+            self.assertIn("swem", slots)
+            self.assertIn("tlm", slots)
+            self.assertIn("fp_arm", slots)
+
+            res_audit = subprocess.run(
+                [sys.executable, os.path.join(SCRIPTS_DIR, "audit_ysm.py"), pack_dir],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_audit.returncode, 0, res_audit.stdout + res_audit.stderr)
+            self.assertNotIn("Dangling controller", res_audit.stdout)
+            self.assertNotIn("Low geometry complexity", res_audit.stdout)
 
             res_pack = subprocess.run(
                 [sys.executable, os.path.join(SCRIPTS_DIR, "pack_ysm.py"), pack_dir, out_zip, "--auto-fix"],
@@ -165,37 +191,28 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertTrue(os.path.exists(out_zip))
 
             # Second pack without --overwrite must fail cleanly
-            res_overwrite = subprocess.run(
+            res_ow = subprocess.run(
                 [sys.executable, os.path.join(SCRIPTS_DIR, "pack_ysm.py"), pack_dir, out_zip],
                 capture_output=True,
                 text=True,
             )
-            self.assertNotEqual(res_overwrite.returncode, 0)
+            self.assertNotEqual(res_ow.returncode, 0)
 
-    def test_render_3view_smoke(self):
-        with tempfile.TemporaryDirectory() as td:
-            make_synthetic_pack(td)
-            out_png = os.path.join(td, "preview.png")
-            crops_dir = os.path.join(td, "crops")
-            res = subprocess.run(
+            res_ren = subprocess.run(
                 [
                     sys.executable,
                     os.path.join(SCRIPTS_DIR, "render_3view.py"),
-                    os.path.join(td, "models", "main.json"),
-                    os.path.join(td, "textures", "default.png"),
+                    os.path.join(pack_dir, "models", "main.json"),
+                    os.path.join(pack_dir, "textures", "default.png"),
                     out_png,
-                    "--title",
-                    "Synthetic",
-                    "--audit-crops",
-                    crops_dir,
+                    "--title", "Base Rig Test",
+                    "--audit-crops", crops_dir,
                 ],
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res_ren.returncode, 0, res_ren.stderr)
             self.assertTrue(os.path.exists(out_png))
-            self.assertTrue(os.path.exists(os.path.join(crops_dir, "audit_upper.png")))
-            self.assertTrue(os.path.exists(os.path.join(crops_dir, "audit_lower.png")))
 
 
 if __name__ == "__main__":

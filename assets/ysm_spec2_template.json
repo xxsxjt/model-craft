@@ -4,7 +4,7 @@
     "name": "character_name",
     "tips": "Character model built for YSM 2.3 - 2.6.5 (MC 1.20.1 / 1.21.1 / 26.1.2)",
     "license": {
-      "type": "All Rights Reserved"
+      "type": "AGPL-3.0-only"
     },
     "authors": [
       {
@@ -70,11 +70,11 @@
         "arm": "animations/arm.animation.json",
         "fp_arm": "animations/fp.arm.animation.json",
         "extra": "animations/extra.animation.json",
-        "iss": "animations/iss.animation.json",
+        "irons_spell_books": "animations/iss.animation.json",
         "slashblade": "animations/slashblade.animation.json",
         "tac": "animations/tac.animation.json",
         "tlm": "animations/tlm.animation.json",
-        "im": "animations/im.animation.json",
+        "immersive_melodies": "animations/im.animation.json",
         "parcool": "animations/parcool.animation.json",
         "carryon": "animations/carryon.animation.json",
         "swem": "animations/swem.animation.json"

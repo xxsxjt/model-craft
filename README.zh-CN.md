@@ -33,6 +33,7 @@ ysm-model-craft/
 ├── SECURITY.md                             # 安全政策与 CLI 非破坏性保障
 ├── .github/workflows/ci.yml                # GitHub Actions 持续集成（语法检查 + 合成单元测试）
 ├── scripts/
+│   ├── generate_base_rig.py                # 100% 原创开源（AGPLv3）参数化二次元素体生成器（43 骨骼 / 77 方块 / 全定位组 / 256x256 贴图）
 │   ├── audit_ysm.py                        # 完整性校验与自动修复（孤立骨骼、Per-Face UV mirror 黑影、持剑隐身、半透明性能警告、拔刀剑/女仆定位组与 2.5+ 资源引用校验）
 │   ├── scaffold_animations.py              # 一键生成并注册多模组动作、动画控制器与多语言（--iss / --tlm / --fp-arm / --lance / --combat-controller / --i18n / --all）
 │   ├── add_iss_hooks.py                    # 专项生成 Iron's Spells (ISS) 19 组标准施法动画钩子
@@ -59,6 +60,9 @@ ysm-model-craft/
 环境要求：Python 3.10+、`numpy`、`Pillow`。
 
 ```bash
+# 0. 一键生成二次元素体并自动补齐全部 12 类官方动作模块
+python3 scripts/generate_base_rig.py my_character --name "My Character" --hair-color "#eef2f9" --outfit-primary "#b81d38" --with-all-animations
+
 # 1. 校验并自动修复 YSM 模型（覆盖 2.3 – 2.6.5 规范）
 python3 scripts/audit_ysm.py path/to/model.zip
 python3 scripts/audit_ysm.py path/to/unpacked_pack --fix

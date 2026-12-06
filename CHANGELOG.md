@@ -4,6 +4,17 @@ All notable changes to `ysm-model-craft` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-06
+
+### Added
+- `scripts/generate_base_rig.py`: 100% original AGPLv3 parametric anime YSM `spec: 2` starter rig generator (43 bones, 77 sculpted cubes with 2-stage angled A-line skirt, layered bangs/side-locks/cascading back hair, inner safety shorts, all standard YSM 2.3–2.6.5 locators including SlashBlade 4-locator set, TaCZ, and TLM `BackpackLocator`, plus customizable 256×256 crisp pixel texture).
+- Full 12-module coverage in `scripts/scaffold_animations.py --all`: added `--vanilla`, `--tac`, `--parcool`, `--carryon`, `--swem`, `--im` (`immersive_melodies`), and `--slashblade` alongside `--iss`, `--tlm`, `--fp-arm`, `--lance`, `--combat-controller`, and `--i18n` (135 animations total).
+- Dangling animation-controller reference check and geometry complexity warnings in `scripts/audit_ysm.py`.
+
+### Fixed
+- Aligned `assets/ysm_spec2_template.json`, `scripts/scaffold_animations.py`, and `scripts/audit_ysm.py` to canonical YSM 2.6.5 manifest slot keys (`irons_spell_books` and `immersive_melodies`).
+- Fixed dangling controller references by automatically scaffolding `idle_alt_1`, `idle_alt_2`, `swing_hand`, and `swing_offhand` whenever `--combat-controller` is enabled.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
@@ -14,17 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Support for **YSM 2.3 – 2.6.5** across **Minecraft 1.20.1, 1.21.1, and 26.1.2** (Forge / Fabric / NeoForge).
-- `references/animations-and-mods.md` covering vanilla conditional hand animations (including YSM 2.6.5 `lance`), `pre_parallel0..7` / `parallel0..7`, `fp_arm`, Iron's Spells, Better Combat, SlashBlade 2.3+, TaCZ, Touhou Little Maid, Immersive Melodies, ParCool, Carry On, SWEM, Create 6.x, and 2.5.0+ projectile/vehicle replacements.
-- `scripts/scaffold_animations.py` non-destructive CLI scaffolder (`--iss`, `--tlm`, `--fp-arm`, `--lance`, `--combat-controller`, `--i18n`, `--all`).
-- Templates: `assets/ysm_spec2_template.json`, `assets/controller_combat_template.json`, `assets/i18n_zh_cn_template.json`, and `assets/i18n_en_us_template.json`.
-
-### Changed
-- Upgraded `scripts/audit_ysm.py` with `spec: 2` reference validation, SlashBlade 4-locator completeness checks, TLM `BackpackLocator` checks, and YSM 2.6.5 semi-transparent pixel ratio warnings.
-- Expanded `references/ysm-architecture.md` and `references/troubleshooting.md` for YSM 2.5/2.6 features and diagnostics.
+- `references/animations-and-mods.md`, `scripts/scaffold_animations.py`, and `spec: 2` / controller / i18n templates.
 
 ## [0.1.0] - 2026-12-06
 
 ### Added
 - Initial clean-room release of `ysm-model-craft` under GNU AGPLv3.
-- Core CLI tools: `scripts/audit_ysm.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py`, and `scripts/add_iss_hooks.py`.
-- Core references: `SKILL.md`, `references/ysm-architecture.md`, `references/blockbench-pixel-art.md`, and `references/troubleshooting.md`.
