@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YSM 3D 光影预览器 · YSM Shader Previewer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    html, body { height: 100%; margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b0f17; color: #e2e8f0; overflow: hidden; }
+    canvas { display: block; outline: none; }
+    .panel-scroll::-webkit-scrollbar { width: 5px; }
+    .panel-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    .drop-active { outline: 3px dashed #38bdf8; outline-offset: -8px; background: rgba(14, 165, 233, 0.12); }
+    input[type="range"] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen select-none">
+
+  <!-- Top Toolbar -->
+  <header class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-900/95 border-b border-slate-800 shrink-0 z-20">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center font-bold text-slate-950 text-xs shrink-0">YSM</div>
+      <div class="truncate">
+        <h1 class="text-sm font-semibold text-white truncate">YSM 3D 实机光影预览器</h1>
+        <p id="modelSubtitle" class="text-[11px] text-slate-400 truncate">内置二次元素体演示 · 支持拖入任意 YSM .zip 或 main.json + png</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">
+        导入 .zip / 文件
+        <input id="fileInput" type="file" multiple accept=".zip,.json,.png" class="hidden" />
+      </label>
+      <button id="btnResetDemo" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">重置演示</button>
+      <button id="btnTogglePanel" class="md:hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">面板</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex flex-1 min-h-0 relative overflow-hidden">
+
+    <!-- 3D Viewport -->
+    <main id="viewportWrap" class="relative flex-1 min-w-0 h-full bg-slate-950">
+      <div id="canvasHost" class="w-full h-full"></div>
+
+      <!-- Camera Quick Views -->
+      <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
+        <button data-cam="front" class="cam-btn px-2.5 py-1 rounded-md bg-slate-900/80 hover:bg-sky-500 hover:text-slate-950 border border-slate-700/80 text-xs font-medium backdrop-blur transition">正 0°</button>
+        <button data-cam="side" class="cam-btn px-2.5 py-1 rounded-md bg-slate-900/80 hover:bg-sky-500 hover:text-slate-950 border border-slate-700/80 text-xs font-medium backdrop-blur transition">侧 90°</button>
+        <button data-cam="back" class="cam-btn px-2.5 py-1 rounded-md bg-slate-900/80 hover:bg-sky-500 hover:text-slate-950 border border-slate-700/80 text-xs font-medium backdrop-blur transition">背 180°</button>
+        <button data-cam="head" class="cam-btn px-2.5 py-1 rounded-md bg-slate-900/80 hover:bg-sky-500 hover:text-slate-950 border border-slate-700/80 text-xs font-medium backdrop-blur transition">头部特写</button>
+        <button data-cam="feet" class="cam-btn px-2.5 py-1 rounded-md bg-slate-900/80 hover:bg-sky-500 hover:text-slate-950 border border-slate-700/80 text-xs font-medium backdrop-blur transition">鞋腿特写</button>
+        <button id="btnAutoRotate" class="px-2.5 py-1 rounded-md bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium backdrop-blur transition">自动旋转: 关</button>
+      </div>
+
+      <!-- Live Audit Badges -->
+      <div id="auditBadges" class="absolute bottom-3 left-3 flex flex-wrap gap-1.5 z-10 pointer-events-none">
+        <span id="badgeBones" class="px-2 py-0.5 rounded bg-slate-900/85 border border-slate-700 text-[11px] text-slate-200">骨骼: --</span>
+        <span id="badgeCubes" class="px-2 py-0.5 rounded bg-slate-900/85 border border-slate-700 text-[11px] text-slate-200">方块: --</span>
+        <span id="badgeGlow" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[11px] text-amber-200">ysmGlow: --</span>
+        <span id="badgeMirror" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[11px] text-emerald-200">黑影隐患: 0</span>
+      </div>
+
+      <!-- Hint Pill -->
+      <div class="hidden sm:block absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-slate-900/75 border border-slate-800 text-[11px] text-slate-400 pointer-events-none">
+        左键旋转 · 右键平移 · 滚轮缩放 · 支持直接拖入 YSM .zip
+      </div>
+
+      <!-- Toast -->
+      <div id="toast" class="hidden absolute top-14 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-lg bg-slate-900/95 border border-sky-500/60 text-xs text-sky-200 shadow-xl z-30"></div>
+    </main>
+
+    <!-- Right Control Sidebar -->
+    <aside id="sidePanel" class="w-72 md:w-80 shrink-0 bg-slate-900/95 border-l border-slate-800 flex flex-col h-full panel-scroll overflow-y-auto z-20 absolute md:static right-0 top-0 bottom-0 translate-x-full md:translate-x-0 transition-transform duration-200">
+
+      <!-- Section 1: In-Game Shader Presets -->
+      <section class="p-3.5 border-b border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">实机光影模拟 (Shader)</h2>
+          <span id="shaderTag" class="text-[11px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">Complementary 日间</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5" id="shaderGrid">
+          <button data-shader="vanilla" class="shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition">MC 原版光照</button>
+          <button data-shader="complementary" class="shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-sky-500/20 border border-sky-400 text-sky-200 text-left transition">Complementary 日间</button>
+          <button data-shader="sunset" class="shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition">SEUS 黄金日落</button>
+          <button data-shader="night" class="shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition">午夜月光 (测发光)</button>
+          <button data-shader="nether" class="shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition">下界熔岩红光</button>
+          <button data-shader="unlit" class="shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition">纯贴图无影</button>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>太阳/月亮时间</span>
+              <span id="valTime" class="font-mono text-sky-300">10:30</span>
+            </div>
+            <input id="sliderTime" type="range" min="0" max="24" step="0.25" value="10.5" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>光影曝光 / 亮度</span>
+              <span id="valExposure" class="font-mono text-sky-300">1.15</span>
+            </div>
+            <input id="sliderExposure" type="range" min="0.5" max="2.0" step="0.05" value="1.15" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>ysmGlow 自发光辉度</span>
+              <span id="valGlow" class="font-mono text-amber-300">1.35x</span>
+            </div>
+            <input id="sliderGlow" type="range" min="0.5" max="2.5" step="0.05" value="1.35" class="w-full" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: In-Game Bug & Render Diagnostics -->
+      <section class="p-3.5 border-b border-slate-800 space-y-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400">实机缺陷模拟与渲染选项</h2>
+        <label class="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+          <span>复现 Per-Face mirror 黑影</span>
+          <input id="chkMirrorBug" type="checkbox" checked class="w-4 h-4 accent-amber-400" />
+        </label>
+        <label class="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+          <span>启用 ysmGlow 自发光通道</span>
+          <input id="chkGlowEnable" type="checkbox" checked class="w-4 h-4 accent-amber-400" />
+        </label>
+        <label class="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+          <span>显示真实投射地面阴影</span>
+          <input id="chkGroundShadow" type="checkbox" checked class="w-4 h-4 accent-sky-400" />
+        </label>
+        <label class="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+          <span>显示骨骼线框 / 定位点</span>
+          <input id="chkWireframe" type="checkbox" class="w-4 h-4 accent-sky-400" />
+        </label>
+      </section>
+
+      <!-- Section 3: Animation Playback -->
+      <section class="p-3.5 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">动作预览</h2>
+          <button id="btnPlayPause" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-medium hover:bg-emerald-500/30 transition">暂停</button>
+        </div>
+        <select id="animSelect" class="w-full px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-xs text-slate-100">
+          <option value="builtin_idle">待机呼吸摆动 (Built-in Idle)</option>
+          <option value="builtin_walk">标准步行 (Built-in Walk)</option>
+          <option value="none">静止 T/A-Pose</option>
+        </select>
+      </section>
+
+      <!-- Section 4: Bone / Outfit Layer Toggles -->
+      <section class="p-3.5 space-y-2 flex-1">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-purple-400">部件与骨骼开关</h2>
+          <button id="btnShowAllBones" class="text-[11px] text-slate-400 hover:text-white transition">全部显示</button>
+        </div>
+        <div id="boneList" class="space-y-1 text-xs"></div>
+      </section>
+
+    </aside>
+  </div>
+
+  <script>
+  (function() {
+    "use strict";
+
+    // ---------- Built-in Clean-Room Demo YSM Model & Texture ----------
+    function createDemoTextureCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext("2d");
+      const fill = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+
+      // Face [0..16,0..16] + Skin [16..32,0..16]
+      fill(0, 0, 32, 16, "#fce0ce");
+      fill(0, 0, 16, 2, "#eac0ae");
+      // Eyes
+      for (const ex of [2, 10]) {
+        fill(ex, 6, 4, 1, "#30222c");
+        fill(ex, 7, 4, 4, "#fcfaff");
+        const ix = ex === 2 ? ex + 1 : ex;
+        fill(ix, 7, 3, 1, "#3b2e7a");
+        fill(ix, 8, 3, 1, "#6c5ce7");
+        fill(ix, 9, 3, 1, "#a29bfe");
+        fill(ix, 7, 1, 1, "#ffffff");
+        fill(ex + (ex === 2 ? 1 : 0), 4, 3, 1, "#9aa8c4");
+      }
+      fill(2, 11, 2, 1, "#f8b0b2"); fill(12, 11, 2, 1, "#f8b0b2");
+      fill(7, 13, 2, 1, "#da8a8a");
+
+      // Silky silver-white hair [32..64,0..32]
+      const hCols = ["#dce4f2", "#eef2f9", "#f8fbff", "#eef2f9", "#cdd8ea", "#eef2f9", "#f8fbff", "#dce4f2"];
+      for (let x = 0; x < 32; x++) {
+        fill(32 + x, 0, 1, 32, hCols[x % hCols.length]);
+      }
+
+      // Crimson bodice [64..96,0..32]
+      fill(64, 0, 32, 32, "#b81d38");
+      fill(64, 0, 3, 32, "#8c1328"); fill(93, 0, 3, 32, "#8c1328");
+      fill(77, 0, 6, 32, "#d42a47");
+      fill(74, 0, 12, 3, "#f5efe6");
+      fill(79, 6, 2, 2, "#ffe082"); fill(79, 12, 2, 2, "#ffe082"); fill(79, 18, 2, 2, "#ffe082");
+      fill(64, 26, 32, 3, "#e6be60");
+
+      // Pleated crimson skirt [96..128,0..32]
+      for (let x = 0; x < 32; x++) {
+        const p = x % 6;
+        fill(96 + x, 0, 1, 25, p === 2 || p === 3 ? "#cf2744" : (p === 0 || p === 5 ? "#8a1227" : "#b81d38"));
+      }
+      fill(96, 25, 32, 1, "#6b0d1d");
+      fill(96, 26, 32, 2, "#e6be60");
+      fill(96, 28, 32, 4, "#f5efe6");
+
+      // Ivory sleeves & crimson cuffs [128..160,0..32]
+      fill(128, 0, 32, 24, "#f5efe6");
+      fill(128, 24, 32, 6, "#b81d38");
+      fill(128, 24, 32, 1, "#ffe082");
+
+      // Stockings & dark boots [160..192,0..32]
+      fill(160, 0, 32, 12, "#fce0ce");
+      fill(160, 12, 32, 2, "#e6be60");
+      fill(160, 14, 32, 10, "#f5efe6");
+      fill(160, 24, 32, 5, "#423448");
+      fill(160, 24, 32, 1, "#ffe082");
+      fill(160, 29, 32, 3, "#2b2130");
+
+      // Glow crystal gold [192..208,0..16] + Crimson ribbon [208..224,0..16]
+      fill(192, 0, 16, 16, "#e6be60");
+      fill(195, 3, 10, 10, "#ffe58f");
+      fill(198, 6, 4, 4, "#fffdf0");
+      fill(208, 0, 16, 16, "#d42a47");
+      fill(208, 13, 16, 3, "#ffe082");
+      return c;
+    }
+
+    function faceUV(u0, v0, uw, vh) {
+      return {
+        north: { uv: [u0, v0], uv_size: [uw, vh] },
+        south: { uv: [u0 + uw, v0], uv_size: [-uw, vh] },
+        east: { uv: [u0, v0], uv_size: [uw, vh] },
+        west: { uv: [u0, v0], uv_size: [uw, vh] },
+        up: { uv: [u0, v0], uv_size: [uw, Math.max(1, Math.floor(vh / 2))] },
+        down: { uv: [u0, v0 + Math.max(0, vh - 2)], uv_size: [uw, Math.min(2, vh)] }
+      };
+    }
+    function mkCube(origin, size, u0, v0, uw, vh, rot, piv) {
+      const o = { origin, size, uv: faceUV(u0, v0, uw, vh) };
+      if (rot) o.rotation = rot;
+      if (piv) o.pivot = piv;
+      return o;
+    }
+
+    function createDemoModelJson() {
+      return {
+        format_version: "1.12.0",
+        "minecraft:geometry": [{
+          description: { identifier: "geometry.ysm_demo", texture_width: 256, texture_height: 256 },
+          bones: [
+            { name: "AllBody", pivot: [0, 0, 0] },
+            { name: "Waist", parent: "AllBody", pivot: [0, 14, 0] },
+            {
+              name: "UpperBody", parent: "Waist", pivot: [0, 14, 0],
+              cubes: [
+                mkCube([-2.7, 17.6, -1.65], [5.4, 5.2, 3.3], 64, 0, 32, 22),
+                mkCube([-2.2, 14.0, -1.45], [4.4, 3.8, 2.9], 64, 14, 32, 18),
+                mkCube([-0.9, 22.6, -0.9], [1.8, 1.5, 1.8], 16, 0, 16, 16),
+                mkCube([-2.9, 21.8, -1.95], [5.8, 1.3, 3.9], 128, 0, 32, 12),
+                mkCube([-1.1, 20.4, -2.25], [2.2, 1.1, 0.35], 208, 0, 16, 16)
+              ]
+            },
+            {
+              name: "OuterSkirt", parent: "Waist", pivot: [0, 14.2, 0],
+              cubes: [
+                mkCube([-2.8, 10.0, -2.2], [5.6, 4.4, 0.65], 96, 0, 32, 22, [-14, 0, 0], [0, 14.2, -1.6]),
+                mkCube([-2.8, 10.0, 1.55], [5.6, 4.4, 0.65], 96, 0, 32, 22, [14, 0, 0], [0, 14.2, 1.6]),
+                mkCube([-3.2, 10.0, -1.75], [0.65, 4.4, 3.5], 96, 0, 32, 22, [0, 0, 14], [-2.5, 14.2, 0]),
+                mkCube([2.55, 10.0, -1.75], [0.65, 4.4, 3.5], 96, 0, 32, 22, [0, 0, -14], [2.5, 14.2, 0]),
+                mkCube([-3.2, 6.4, -3.0], [6.4, 4.0, 0.65], 96, 12, 32, 20, [-7, 0, 0], [0, 10.2, -2.6]),
+                mkCube([-3.2, 6.4, 2.35], [6.4, 4.0, 0.65], 96, 12, 32, 20, [7, 0, 0], [0, 10.2, 2.6]),
+                mkCube([-4.0, 6.4, -2.25], [0.65, 4.0, 4.5], 96, 12, 32, 20, [0, 0, 7], [-3.5, 10.2, 0]),
+                mkCube([3.35, 6.4, -2.25], [0.65, 4.0, 4.5], 96, 12, 32, 20, [0, 0, -7], [3.5, 10.2, 0])
+              ]
+            },
+            {
+              name: "ysmGlowWaistCrystal", parent: "UpperBody", pivot: [0, 14.8, 2.1],
+              cubes: [
+                mkCube([-0.6, 14.2, 1.8], [1.2, 1.2, 0.5], 192, 0, 16, 16, [0, 0, 45], [0, 14.8, 2.05])
+              ]
+            },
+            {
+              name: "Head", parent: "UpperBody", pivot: [0, 23.8, 0],
+              cubes: [{
+                origin: [-3.7, 23.8, -3.7], size: [7.4, 7.4, 7.4],
+                uv: {
+                  north: { uv: [0, 0], uv_size: [16, 16] },
+                  south: { uv: [16, 0], uv_size: [16, 16] },
+                  east: { uv: [16, 0], uv_size: [16, 16] },
+                  west: { uv: [16, 0], uv_size: [16, 16] },
+                  up: { uv: [16, 0], uv_size: [16, 16] },
+                  down: { uv: [16, 0], uv_size: [16, 16] }
+                }
+              }]
+            },
+            {
+              name: "HairFront", parent: "Head", pivot: [0, 31.0, -3.9],
+              cubes: [
+                mkCube([-3.95, 30.8, -3.95], [7.9, 1.15, 7.9], 32, 0, 32, 32),
+                mkCube([-4.1, 24.4, -2.2], [0.75, 6.8, 6.2], 32, 0, 16, 32),
+                mkCube([3.35, 24.4, -2.2], [0.75, 6.8, 6.2], 32, 0, 16, 32),
+                mkCube([-3.95, 24.4, 3.35], [7.9, 6.8, 0.85], 32, 0, 32, 32),
+                mkCube([-3.8, 28.4, -4.15], [1.4, 2.8, 0.55], 32, 0, 12, 24, [-5, 7, 5], [-3.1, 31.0, -3.9]),
+                mkCube([-2.4, 28.6, -4.2], [1.4, 2.6, 0.55], 32, 4, 12, 24, [-6, 2, 2], [-1.7, 31.0, -3.9]),
+                mkCube([-1.0, 28.8, -4.22], [2.0, 2.4, 0.55], 32, 10, 16, 24, [-6, 0, 0], [0, 31.0, -3.9]),
+                mkCube([1.0, 28.6, -4.2], [1.4, 2.6, 0.55], 32, 16, 12, 24, [-6, -2, -2], [1.7, 31.0, -3.9]),
+                mkCube([2.4, 28.4, -4.15], [1.4, 2.8, 0.55], 32, 20, 12, 24, [-5, -7, -5], [3.1, 31.0, -3.9]),
+                mkCube([-4.3, 20.8, -3.4], [1.0, 7.8, 1.5], 32, 0, 14, 32, [-3, 5, 4], [-3.8, 28.5, -2.8]),
+                mkCube([3.3, 20.8, -3.4], [1.0, 7.8, 1.5], 32, 0, 14, 32, [-3, -5, -4], [3.8, 28.5, -2.8])
+              ]
+            },
+            {
+              name: "LongBackHair", parent: "Head", pivot: [0, 25.0, 3.8],
+              cubes: [
+                mkCube([-4.1, 14.5, 3.3], [2.1, 10.8, 1.1], 32, 0, 16, 32, [9, -4, 3], [-3.1, 25.0, 3.7]),
+                mkCube([-2.1, 14.0, 3.5], [2.1, 11.2, 1.1], 32, 8, 16, 32, [10, -1, 1], [-1.0, 25.0, 3.9]),
+                mkCube([0.0, 14.0, 3.5], [2.1, 11.2, 1.1], 32, 16, 16, 32, [10, 1, -1], [1.0, 25.0, 3.9]),
+                mkCube([2.0, 14.5, 3.3], [2.1, 10.8, 1.1], 32, 22, 16, 32, [9, 4, -3], [3.1, 25.0, 3.7])
+              ]
+            },
+            {
+              name: "ysmGlowHaloRing", parent: "Head", pivot: [0, 33.4, 0],
+              cubes: [
+                mkCube([-2.4, 33.2, -2.4], [4.8, 0.45, 0.45], 192, 0, 16, 16),
+                mkCube([-2.4, 33.2, 1.95], [4.8, 0.45, 0.45], 192, 0, 16, 16),
+                mkCube([-2.4, 33.2, -1.95], [0.45, 0.45, 3.9], 192, 0, 16, 16),
+                mkCube([1.95, 33.2, -1.95], [0.45, 0.45, 3.9], 192, 0, 16, 16)
+              ]
+            },
+            {
+              name: "RightArm", parent: "UpperBody", pivot: [-3.4, 21.8, 0],
+              cubes: [
+                mkCube([-4.85, 13.0, -1.2], [2.15, 9.0, 2.4], 128, 0, 32, 30, [0, 0, 6], [-3.5, 21.8, 0]),
+                mkCube([-4.7, 11.4, -0.85], [1.65, 1.6, 1.7], 16, 0, 16, 16)
+              ]
+            },
+            {
+              name: "LeftArm", parent: "UpperBody", pivot: [3.4, 21.8, 0],
+              cubes: [
+                mkCube([2.7, 13.0, -1.2], [2.15, 9.0, 2.4], 128, 0, 32, 30, [0, 0, -6], [3.5, 21.8, 0]),
+                mkCube([3.05, 11.4, -0.85], [1.65, 1.6, 1.7], 16, 0, 16, 16)
+              ]
+            },
+            {
+              name: "RightLeg", parent: "AllBody", pivot: [-1.45, 13.2, 0],
+              cubes: [
+                mkCube([-2.65, 1.8, -1.35], [2.4, 11.4, 2.7], 160, 0, 32, 24),
+                mkCube([-2.65, 0.0, -2.2], [2.4, 1.9, 3.6], 160, 24, 32, 8)
+              ]
+            },
+            {
+              name: "LeftLeg", parent: "AllBody", pivot: [1.45, 13.2, 0],
+              cubes: [
+                mkCube([0.25, 1.8, -1.35], [2.4, 11.4, 2.7], 160, 0, 32, 24),
+                mkCube([0.25, 0.0, -2.2], [2.4, 1.9, 3.6], 160, 24, 32, 8)
+              ]
+            }
+          ]
+        }]
+      };
+    }
+
+    // ---------- Three.js Scene & Shader Simulation Engine ----------
+    const host = document.getElementById("canvasHost");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.FogExp2(0x0f172a, 0.008);
+
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 500);
+
+    // Custom Orbit state (zero external OrbitControls dependency!)
+    const orbit = {
+      target: new THREE.Vector3(0, 16.5, 0),
+      radius: 56,
+      theta: 0.25,
+      phi: 1.42,
+      dragging: false,
+      panning: false,
+      lastX: 0,
+      lastY: 0,
+      autoRotate: false
+    };
+
+    function updateCamera() {
+      orbit.phi = Math.max(0.15, Math.min(Math.PI - 0.15, orbit.phi));
+      orbit.radius = Math.max(10, Math.min(140, orbit.radius));
+      const sinP = Math.sin(orbit.phi);
+      camera.position.set(
+        orbit.target.x + orbit.radius * sinP * Math.sin(orbit.theta),
+        orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+        orbit.target.z + orbit.radius * sinP * Math.cos(orbit.theta)
+      );
+      camera.lookAt(orbit.target);
+    }
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0xbbe0ff, 0x3b4859, 0.75);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+    sunLight.position.set(28, 45, 32);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 140;
+    const d = 32;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+    rimLight.position.set(-25, 22, -30);
+    scene.add(rimLight);
+
+    // Ground & Minecraft Block Grid
+    const groundGeo = new THREE.PlaneGeometry(160, 160);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.05 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(96, 12, 0x334155, 0x1e293b);
+    grid.position.y = 0.02;
+    scene.add(grid);
+
+    // State
+    let currentModelJson = null;
+    let currentTexture = null;
+    let currentAnims = {};
+    let rootGroup = null;
+    let boneGroups = {};
+    let boneBaseRot = {};
+    let glowMeshes = [];
+    let mirrorBugMeshes = [];
+    let activeShader = "complementary";
+    let animPlaying = true;
+    let animTime = 0;
+    let lastTs = performance.now();
+
+    const SHADERS = {
+      vanilla: {
+        label: "MC 原版光照", bg: 0x8db6ff, fog: 0x8db6ff, fogDensity: 0.003,
+        hemiSky: 0xdbeafe, hemiGround: 0x64748b, hemiInt: 0.85,
+        sunColor: 0xffffff, sunInt: 0.72, rimColor: 0xffffff, rimInt: 0.15,
+        groundColor: 0x5d8c42, shadows: false, unlit: false
+      },
+      complementary: {
+        label: "Complementary 日间", bg: 0x7cb8ff, fog: 0x9fd0ff, fogDensity: 0.005,
+        hemiSky: 0xc2e2ff, hemiGround: 0x4b5563, hemiInt: 0.78,
+        sunColor: 0xfff0d1, sunInt: 1.45, rimColor: 0x93c5fd, rimInt: 0.42,
+        groundColor: 0x4d7c3e, shadows: true, unlit: false
+      },
+      sunset: {
+        label: "SEUS 黄金日落", bg: 0x3b1f3a, fog: 0xc2594a, fogDensity: 0.007,
+        hemiSky: 0xfdba74, hemiGround: 0x2e1065, hemiInt: 0.65,
+        sunColor: 0xff8c42, sunInt: 1.75, rimColor: 0xc084fc, rimInt: 0.55,
+        groundColor: 0x3b3345, shadows: true, unlit: false
+      },
+      night: {
+        label: "午夜月光 (测发光)", bg: 0x070b16, fog: 0x0b1326, fogDensity: 0.008,
+        hemiSky: 0x3b5998, hemiGround: 0x090d16, hemiInt: 0.32,
+        sunColor: 0x93c5fd, sunInt: 0.48, rimColor: 0x60a5fa, rimInt: 0.35,
+        groundColor: 0x121c29, shadows: true, unlit: false
+      },
+      nether: {
+        label: "下界熔岩红光", bg: 0x2a0808, fog: 0x450a0a, fogDensity: 0.011,
+        hemiSky: 0xf87171, hemiGround: 0xff6b2b, hemiInt: 0.72,
+        sunColor: 0xff9e5e, sunInt: 1.25, rimColor: 0xff4d00, rimInt: 0.65,
+        groundColor: 0x3f1414, shadows: true, unlit: false
+      },
+      unlit: {
+        label: "纯贴图无影", bg: 0x18181b, fog: 0x18181b, fogDensity: 0.0,
+        hemiSky: 0xffffff, hemiGround: 0xffffff, hemiInt: 1.0,
+        sunColor: 0xffffff, sunInt: 0.0, rimColor: 0xffffff, rimInt: 0.0,
+        groundColor: 0x27272a, shadows: false, unlit: true
+      }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function applySunTime() {
+      const hrs = parseFloat(document.getElementById("sliderTime").value);
+      const hh = Math.floor(hrs);
+      const mm = Math.round((hrs - hh) * 60);
+      document.getElementById("valTime").textContent = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+      const angle = ((hrs - 6) / 24) * Math.PI * 2;
+      const dist = 52;
+      sunLight.position.set(
+        Math.cos(angle) * dist,
+        Math.max(8, Math.abs(Math.sin(angle)) * dist + 10),
+        Math.sin(angle + 0.6) * dist * 0.75
+      );
+    }
+
+    function applyShaderPreset(key) {
+      activeShader = key;
+      const s = SHADERS[key] || SHADERS.complementary;
+      document.getElementById("shaderTag").textContent = s.label;
+      scene.background = new THREE.Color(s.bg);
+      scene.fog = new THREE.FogExp2(s.fog, s.fogDensity);
+      hemiLight.color.setHex(s.hemiSky);
+      hemiLight.groundColor.setHex(s.hemiGround);
+      hemiLight.intensity = s.hemiInt;
+      sunLight.color.setHex(s.sunColor);
+      sunLight.intensity = s.sunInt;
+      rimLight.color.setHex(s.rimColor);
+      rimLight.intensity = s.rimInt;
+      groundMat.color.setHex(s.groundColor);
+      const wantShadow = s.shadows && document.getElementById("chkGroundShadow").checked;
+      sunLight.castShadow = wantShadow;
+      ground.receiveShadow = wantShadow;
+
+      document.querySelectorAll(".shader-btn").forEach(btn => {
+        const active = btn.dataset.shader === key;
+        btn.className = active
+          ? "shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-sky-500/20 border border-sky-400 text-sky-200 text-left transition"
+          : "shader-btn px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition";
+      });
+
+      if (currentModelJson && currentTexture) {
+        rebuildModelMaterials();
+      }
+    }
+
+    // ---------- Bedrock Geometry Builder (Box UV + Per-Face UV + Mirror Bug Sim) ----------
+    function setFaceUVs(uvAttr, faceIndex, u0, v0, uw, vh, tw, th) {
+      // Three.js BoxGeometry has 6 faces * 4 vertices = 24 verts
+      // Order: +X(0), -X(1), +Y(2), -Y(3), +Z(4), -Z(5)
+      const uA = u0 / tw, uB = (u0 + uw) / tw;
+      const vTop = 1 - (v0 / th), vBot = 1 - ((v0 + vh) / th);
+      const i = faceIndex * 4;
+      uvAttr.setXY(i + 0, uA, vTop);
+      uvAttr.setXY(i + 1, uB, vTop);
+      uvAttr.setXY(i + 2, uA, vBot);
+      uvAttr.setXY(i + 3, uB, vBot);
+    }
+
+    function buildBedrockCubeMesh(cube, texW, texH, matNormal, matGlow, isGlow, simMirrorBug) {
+      const [sx, sy, sz] = cube.size.map(v => Math.max(0.01, Math.abs(v)));
+      const [ox, oy, oz] = cube.origin;
+      const geo = new THREE.BoxGeometry(sx, sy, sz);
+      const uvAttr = geo.attributes.uv;
+      const u = cube.uv;
+      const hasMirrorBug = Boolean(cube.mirror && u && !Array.isArray(u));
+
+      if (Array.isArray(u)) {
+        const [u0, v0] = u;
+        const w = Math.abs(cube.size[0]), h = Math.abs(cube.size[1]), d = Math.abs(cube.size[2]);
+        const mir = Boolean(cube.mirror);
+        const fN = [u0 + d, v0 + d, w, h];
+        const fS = [u0 + d + w + d, v0 + d, w, h];
+        const fE = [u0, v0 + d, d, h];
+        const fW = [u0 + d + w, v0 + d, d, h];
+        const fU = [u0 + d, v0, w, d];
+        const fD = [u0 + d + w, v0, w, d];
+        // Bedrock -Z is character front; in our viewer we flip Z so front faces +Z camera cleanly
+        setFaceUVs(uvAttr, 4, mir ? fN[0] + fN[2] : fN[0], fN[1], mir ? -fN[2] : fN[2], fN[3], texW, texH); // front (+Z)
+        setFaceUVs(uvAttr, 5, mir ? fS[0] + fS[2] : fS[0], fS[1], mir ? -fS[2] : fS[2], fS[3], texW, texH); // back (-Z)
+        setFaceUVs(uvAttr, 0, mir ? fE[0] + fE[2] : fE[0], fE[1], mir ? -fE[2] : fE[2], fE[3], texW, texH); // +X
+        setFaceUVs(uvAttr, 1, mir ? fW[0] + fW[2] : fW[0], fW[1], mir ? -fW[2] : fW[2], fW[3], texW, texH); // -X
+        setFaceUVs(uvAttr, 2, fU[0], fU[1], fU[2], fU[3], texW, texH);
+        setFaceUVs(uvAttr, 3, fD[0], fD[1], fD[2], fD[3], texW, texH);
+      } else if (u && typeof u === "object") {
+        // Mapping Bedrock north(-Z) -> +Z front, south(+Z) -> -Z back, east(+X)->+X, west(-X)->-X
+        const mapFaces = [
+          [4, u.north],
+          [5, u.south],
+          [0, u.east],
+          [1, u.west],
+          [2, u.up],
+          [3, u.down]
+        ];
+        for (const [fi, fd] of mapFaces) {
+          if (fd && fd.uv && fd.uv_size) {
+            setFaceUVs(uvAttr, fi, fd.uv[0], fd.uv[1], fd.uv_size[0], fd.uv_size[1], texW, texH);
+          } else {
+            setFaceUVs(uvAttr, fi, 0, 0, 0, 0, texW, texH);
+          }
+        }
+      }
+      uvAttr.needsUpdate = true;
+
+      // Simulate real Minecraft Per-Face UV + mirror: true inverted face normals!
+      if (hasMirrorBug && simMirrorBug) {
+        const norm = geo.attributes.normal;
+        for (let i = 0; i < norm.count; i++) {
+          norm.setXYZ(i, -norm.getX(i), -norm.getY(i), -norm.getZ(i));
+        }
+        norm.needsUpdate = true;
+      }
+
+      const mesh = new THREE.Mesh(geo, isGlow ? matGlow : matNormal);
+      mesh.castShadow = !isGlow;
+      mesh.receiveShadow = !isGlow;
+      mesh.userData.isGlow = isGlow;
+      mesh.userData.hasMirrorBug = hasMirrorBug;
+
+      // Position in viewer coords (mirror Z so Bedrock -Z front faces +Z camera)
+      const cx = ox + sx / 2;
+      const cy = oy + sy / 2;
+      const cz = -(oz + sz / 2);
+
+      if (cube.rotation) {
+        const pivot = cube.pivot || [ox + sx / 2, oy + sy / 2, oz + sz / 2];
+        const px = pivot[0], py = pivot[1], pz = -pivot[2];
+        const holder = new THREE.Group();
+        holder.position.set(px, py, pz);
+        const [rx, ry, rz] = cube.rotation;
+        holder.rotation.order = "ZYX";
+        holder.rotation.set(
+          THREE.MathUtils.degToRad(-rx),
+          THREE.MathUtils.degToRad(-ry),
+          THREE.MathUtils.degToRad(-rz)
+        );
+        mesh.position.set(cx - px, cy - py, cz - pz);
+        holder.add(mesh);
+        return { node: holder, mesh, hasMirrorBug };
+      } else {
+        mesh.position.set(cx, cy, cz);
+        return { node: mesh, mesh, hasMirrorBug };
+      }
+    }
+
+    function createMaterials() {
+      const s = SHADERS[activeShader] || SHADERS.complementary;
+      const wire = document.getElementById("chkWireframe").checked;
+      const glowOn = document.getElementById("chkGlowEnable").checked;
+      const glowGain = parseFloat(document.getElementById("sliderGlow").value);
+
+      const matNormal = s.unlit
+        ? new THREE.MeshBasicMaterial({ map: currentTexture, alphaTest: 0.08, transparent: true, side: THREE.DoubleSide, wireframe: wire })
+        : new THREE.MeshStandardMaterial({ map: currentTexture, alphaTest: 0.08, transparent: true, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide, wireframe: wire });
+
+      const matGlow = glowOn
+        ? new THREE.MeshBasicMaterial({
+            map: currentTexture,
+            alphaTest: 0.08,
+            transparent: true,
+            side: THREE.DoubleSide,
+            color: new THREE.Color(glowGain, glowGain, glowGain),
+            wireframe: wire
+          })
+        : matNormal;
+
+      return { matNormal, matGlow };
+    }
+
+    function rebuildModelMaterials() {
+      if (!rootGroup) return;
+      const { matNormal, matGlow } = createMaterials();
+      rootGroup.traverse(obj => {
+        if (obj.isMesh) {
+          obj.material = obj.userData.isGlow ? matGlow : matNormal;
+        }
+      });
+    }
+
+    function buildModel(modelJson, texture, label) {
+      if (rootGroup) {
+        scene.remove(rootGroup);
+      }
+      currentModelJson = modelJson;
+      currentTexture = texture;
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.NearestFilter;
+      texture.flipY = true;
+      texture.needsUpdate = true;
+
+      const geo = modelJson["minecraft:geometry"][0];
+      const texW = geo.description.texture_width || 256;
+      const texH = geo.description.texture_height || 256;
+      const bones = geo.bones || [];
+      const bmap = {};
+      bones.forEach(b => { bmap[b.name] = b; });
+
+      rootGroup = new THREE.Group();
+      boneGroups = {};
+      boneBaseRot = {};
+      glowMeshes = [];
+      mirrorBugMeshes = [];
+
+      const { matNormal, matGlow } = createMaterials();
+      const simMirror = document.getElementById("chkMirrorBug").checked;
+
+      // Create bone groups
+      let orphans = 0, totalCubes = 0, glowBones = 0;
+      const pivotMap = {};
+      for (const b of bones) {
+        const g = new THREE.Group();
+        g.name = b.name;
+        const p = b.pivot || [0, 0, 0];
+        pivotMap[b.name] = [p[0], p[1], -p[2]];
+        boneGroups[b.name] = g;
+        const r = b.rotation || [0, 0, 0];
+        g.rotation.order = "ZYX";
+        const rx = THREE.MathUtils.degToRad(-r[0]);
+        const ry = THREE.MathUtils.degToRad(-r[1]);
+        const rz = THREE.MathUtils.degToRad(-r[2]);
+        g.rotation.set(rx, ry, rz);
+        boneBaseRot[b.name] = [rx, ry, rz];
+        if (b.name.startsWith("ysmGlow")) glowBones++;
+      }
+
+      // Link hierarchy
+      for (const b of bones) {
+        const g = boneGroups[b.name];
+        const p = pivotMap[b.name];
+        if (b.parent && boneGroups[b.parent]) {
+          const pp = pivotMap[b.parent];
+          g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]);
+          boneGroups[b.parent].add(g);
+        } else {
+          if (b.parent && !bmap[b.parent]) orphans++;
+          g.position.set(p[0], p[1], p[2]);
+          rootGroup.add(g);
+        }
+
+        // Attach cubes shifted into bone's local pivot frame
+        const isGlow = b.name.startsWith("ysmGlow");
+        for (const c of (b.cubes || [])) {
+          totalCubes++;
+          const built = buildBedrockCubeMesh(c, texW, texH, matNormal, matGlow, isGlow, simMirror);
+          built.node.position.x -= p[0];
+          built.node.position.y -= p[1];
+          built.node.position.z -= p[2];
+          g.add(built.node);
+          if (isGlow) glowMeshes.push(built.mesh);
+          if (built.hasMirrorBug) mirrorBugMeshes.push(built.mesh);
+        }
+      }
+
+      scene.add(rootGroup);
+
+      // Update badges & bone list
+      document.getElementById("modelSubtitle").textContent = label;
+      document.getElementById("badgeBones").textContent = `骨骼: ${bones.length} (孤立 ${orphans})`;
+      document.getElementById("badgeCubes").textContent = `方块: ${totalCubes}`;
+      document.getElementById("badgeGlow").textContent = `ysmGlow: ${glowBones}`;
+      const mBadge = document.getElementById("badgeMirror");
+      mBadge.textContent = `mirror黑影隐患: ${mirrorBugMeshes.length}`;
+      mBadge.className = mirrorBugMeshes.length > 0
+        ? "px-2 py-0.5 rounded bg-rose-500/25 border border-rose-400 text-[11px] text-rose-200 font-semibold"
+        : "px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[11px] text-emerald-200";
+
+      populateBoneToggles(bones);
+    }
+
+    function populateBoneToggles(bones) {
+      const list = document.getElementById("boneList");
+      list.innerHTML = "";
+      const interesting = bones.filter(b => (b.cubes && b.cubes.length > 0) || b.name.startsWith("ysmGlow"));
+      for (const b of interesting.slice(0, 40)) {
+        const row = document.createElement("label");
+        row.className = "flex items-center justify-between px-2 py-1 rounded bg-slate-800/70 hover:bg-slate-800 cursor-pointer";
+        const span = document.createElement("span");
+        span.className = b.name.startsWith("ysmGlow") ? "text-amber-300 truncate pr-2" : "text-slate-200 truncate pr-2";
+        span.textContent = `${b.name} (${(b.cubes || []).length})`;
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = true;
+        chk.className = "accent-purple-400";
+        chk.addEventListener("change", () => {
+          if (boneGroups[b.name]) boneGroups[b.name].visible = chk.checked;
+        });
+        row.appendChild(span);
+        row.appendChild(chk);
+        list.appendChild(row);
+      }
+    }
+
+    // ---------- File / ZIP Loader ----------
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+      const zipFile = files.find(f => f.name.toLowerCase().endsWith(".zip"));
+      if (zipFile) {
+        try {
+          const zip = await JSZip.loadAsync(zipFile);
+          const names = Object.keys(zip.files);
+          const ysmEntry = names.find(n => n.endsWith("ysm.json"));
+          let prefix = "", mainPath = null, texPath = null, packName = zipFile.name;
+          if (ysmEntry) {
+            prefix = ysmEntry.slice(0, -("ysm.json".length));
+            const ysm = JSON.parse(await zip.files[ysmEntry].async("string"));
+            packName = (ysm.metadata && ysm.metadata.name) ? `${ysm.metadata.name} (${zipFile.name})` : zipFile.name;
+            const pl = ysm.files && ysm.files.player ? ysm.files.player : {};
+            mainPath = prefix + (pl.model && pl.model.main ? pl.model.main : "models/main.json");
+            const t0 = pl.texture && pl.texture[0];
+            if (t0) texPath = prefix + (typeof t0 === "string" ? t0 : t0.uv);
+          }
+          if (!mainPath || !zip.files[mainPath]) {
+            mainPath = names.find(n => n.endsWith("main.json"));
+          }
+          if (!texPath || !zip.files[texPath]) {
+            texPath = names.find(n => n.toLowerCase().endsWith(".png") && !n.includes("gui"));
+          }
+          if (!mainPath || !texPath) {
+            showToast("ZIP 中未找到 main.json 或 .png 贴图");
+            return;
+          }
+          const modelJson = JSON.parse(await zip.files[mainPath].async("string"));
+          const pngBlob = await zip.files[texPath].async("blob");
+          const url = URL.createObjectURL(pngBlob);
+          const img = new Image();
+          img.onload = () => {
+            const tex = new THREE.Texture(img);
+            buildModel(modelJson, tex, packName);
+            URL.revokeObjectURL(url);
+            showToast(`已加载 ${packName}`);
+          };
+          img.src = url;
+        } catch (err) {
+          showToast("解析 ZIP 失败: " + err.message);
+        }
+        return;
+      }
+
+      // Direct main.json + png drop
+      const jsonF = files.find(f => f.name.toLowerCase().endsWith(".json"));
+      const pngF = files.find(f => f.name.toLowerCase().endsWith(".png"));
+      if (jsonF && pngF) {
+        try {
+          const modelJson = JSON.parse(await jsonF.text());
+          const url = URL.createObjectURL(pngF);
+          const img = new Image();
+          img.onload = () => {
+            const tex = new THREE.Texture(img);
+            buildModel(modelJson, tex, `${jsonF.name} + ${pngF.name}`);
+            URL.revokeObjectURL(url);
+            showToast("已加载本地 JSON + PNG");
+          };
+          img.src = url;
+        } catch (err) {
+          showToast("读取模型失败: " + err.message);
+        }
+      } else {
+        showToast("请拖入完整的 YSM .zip，或同时选中 main.json + 贴图 .png");
+      }
+    }
+
+    // ---------- Events ----------
+    function resize() {
+      const w = host.clientWidth || 640;
+      const h = host.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener("resize", resize);
+
+    const dom = renderer.domElement;
+    dom.addEventListener("contextmenu", e => e.preventDefault());
+    dom.addEventListener("pointerdown", e => {
+      orbit.dragging = e.button === 0;
+      orbit.panning = e.button === 2;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => { orbit.dragging = false; orbit.panning = false; });
+    window.addEventListener("pointermove", e => {
+      if (!orbit.dragging && !orbit.panning) return;
+      const dx = e.clientX - orbit.lastX;
+      const dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      if (orbit.dragging) {
+        orbit.theta -= dx * 0.008;
+        orbit.phi -= dy * 0.008;
+      } else if (orbit.panning) {
+        orbit.target.y += dy * 0.06;
+      }
+      updateCamera();
+    });
+    dom.addEventListener("wheel", e => {
+      e.preventDefault();
+      orbit.radius += e.deltaY * 0.04;
+      updateCamera();
+    }, { passive: false });
+
+    // Drag & Drop
+    const vw = document.getElementById("viewportWrap");
+    vw.addEventListener("dragover", e => { e.preventDefault(); vw.classList.add("drop-active"); });
+    vw.addEventListener("dragleave", () => vw.classList.remove("drop-active"));
+    vw.addEventListener("drop", e => {
+      e.preventDefault();
+      vw.classList.remove("drop-active");
+      handleFiles(e.dataTransfer.files);
+    });
+    document.getElementById("fileInput").addEventListener("change", e => handleFiles(e.target.files));
+
+    // Camera presets
+    document.querySelectorAll(".cam-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const m = btn.dataset.cam;
+        if (m === "front") { orbit.theta = 0; orbit.phi = 1.48; orbit.radius = 56; orbit.target.set(0, 16.5, 0); }
+        else if (m === "side") { orbit.theta = Math.PI / 2; orbit.phi = 1.48; orbit.radius = 56; orbit.target.set(0, 16.5, 0); }
+        else if (m === "back") { orbit.theta = Math.PI; orbit.phi = 1.48; orbit.radius = 56; orbit.target.set(0, 16.5, 0); }
+        else if (m === "head") { orbit.theta = 0.15; orbit.phi = 1.48; orbit.radius = 24; orbit.target.set(0, 27.5, 0); }
+        else if (m === "feet") { orbit.theta = Math.PI / 2; orbit.phi = 1.45; orbit.radius = 24; orbit.target.set(0, 4.5, 0); }
+        updateCamera();
+      });
+    });
+
+    document.getElementById("btnAutoRotate").addEventListener("click", e => {
+      orbit.autoRotate = !orbit.autoRotate;
+      e.target.textContent = "自动旋转: " + (orbit.autoRotate ? "开" : "关");
+    });
+
+    document.querySelectorAll(".shader-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyShaderPreset(btn.dataset.shader));
+    });
+    document.getElementById("sliderTime").addEventListener("input", applySunTime);
+    document.getElementById("sliderExposure").addEventListener("input", e => {
+      const v = parseFloat(e.target.value);
+      renderer.toneMappingExposure = v;
+      document.getElementById("valExposure").textContent = v.toFixed(2);
+    });
+    document.getElementById("sliderGlow").addEventListener("input", e => {
+      document.getElementById("valGlow").textContent = parseFloat(e.target.value).toFixed(2) + "x";
+      rebuildModelMaterials();
+    });
+    document.getElementById("chkGlowEnable").addEventListener("change", rebuildModelMaterials);
+    document.getElementById("chkWireframe").addEventListener("change", rebuildModelMaterials);
+    document.getElementById("chkGroundShadow").addEventListener("change", () => applyShaderPreset(activeShader));
+    document.getElementById("chkMirrorBug").addEventListener("change", () => {
+      if (currentModelJson && currentTexture) {
+        buildModel(currentModelJson, currentTexture, document.getElementById("modelSubtitle").textContent);
+      }
+    });
+
+    document.getElementById("btnPlayPause").addEventListener("click", e => {
+      animPlaying = !animPlaying;
+      e.target.textContent = animPlaying ? "暂停" : "播放";
+    });
+    document.getElementById("btnShowAllBones").addEventListener("click", () => {
+      Object.values(boneGroups).forEach(g => { g.visible = true; });
+      document.querySelectorAll("#boneList input[type='checkbox']").forEach(c => { c.checked = true; });
+    });
+    document.getElementById("btnTogglePanel").addEventListener("click", () => {
+      document.getElementById("sidePanel").classList.toggle("translate-x-full");
+    });
+
+    function loadDemo() {
+      const demoTex = new THREE.CanvasTexture(createDemoTextureCanvas());
+      buildModel(createDemoModelJson(), demoTex, "内置二次元素体演示 · 拖入任意 YSM .zip 即可替换");
+      orbit.theta = 0.25; orbit.phi = 1.44; orbit.radius = 56; orbit.target.set(0, 16.5, 0);
+      updateCamera();
+    }
+    document.getElementById("btnResetDemo").addEventListener("click", loadDemo);
+
+    // ---------- Animation Loop ----------
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (orbit.autoRotate && !orbit.dragging) {
+        orbit.theta += dt * 0.45;
+        updateCamera();
+      }
+      if (animPlaying && rootGroup) {
+        animTime += dt;
+        const mode = document.getElementById("animSelect").value;
+        for (const [bn, g] of Object.entries(boneGroups)) {
+          const base = boneBaseRot[bn] || [0, 0, 0];
+          g.rotation.set(base[0], base[1], base[2]);
+        }
+        if (mode === "builtin_idle") {
+          const s = Math.sin(animTime * 2.2);
+          if (boneGroups.UpperBody) boneGroups.UpperBody.rotation.x += s * 0.025;
+          if (boneGroups.LongBackHair) boneGroups.LongBackHair.rotation.x += s * 0.05;
+          if (boneGroups.RightArm) boneGroups.RightArm.rotation.z += s * 0.03;
+          if (boneGroups.LeftArm) boneGroups.LeftArm.rotation.z -= s * 0.03;
+          if (boneGroups.ysmGlowHaloRing) boneGroups.ysmGlowHaloRing.rotation.y += animTime * 0.9;
+        } else if (mode === "builtin_walk") {
+          const w = Math.sin(animTime * 6.0);
+          if (boneGroups.RightLeg) boneGroups.RightLeg.rotation.x += w * 0.48;
+          if (boneGroups.LeftLeg) boneGroups.LeftLeg.rotation.x -= w * 0.48;
+          if (boneGroups.RightArm) boneGroups.RightArm.rotation.x -= w * 0.36;
+          if (boneGroups.LeftArm) boneGroups.LeftArm.rotation.x += w * 0.36;
+          if (boneGroups.LongBackHair) boneGroups.LongBackHair.rotation.x += 0.14 + Math.abs(w) * 0.08;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+
+    resize();
+    applySunTime();
+    applyShaderPreset("complementary");
+    loadDemo();
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>
