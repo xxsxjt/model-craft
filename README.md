@@ -89,3 +89,7 @@ python3 scripts/pack_ysm.py path/to/unpacked_pack output/Character_YSM.zip --aut
 - **增量精修防负优化**：先锁死已做好的部位（头发、精绘纹路、剪裁）为只读区，绝不覆盖旧版。
 - **Per-Face UV 禁留 `"mirror": true`**：这是导致 Minecraft 实机单脚/单侧发灰发黑的头号根因，`audit_ysm.py --fix` 与 `pack_ysm.py --auto-fix` 均会自动清零。
 - **高版本性能与兼容**：优先使用纯透明/纯不透明像素（`alpha = 0 / 255`）以享受 YSM 2.6.5 不透明渲染优化；粒子与音效 Molang 须写入动画指令关键帧或控制器 `on_entry`/`on_exit`。
+
+## 原创声明与合规说明
+
+本仓库所有脚本、文档与 JSON 脚手架模板均为原创实现（遵循 GNU AGPLv3），不含任何第三方模型、贴图、音频或闭源模板文件；所涉及的格式字段、定位组名、Molang 变量与模组联动钩子名均来源于 YSM 官方文档及公开格式规范。详细来源声明与使用合规边界请参阅 [NOTICE.md](./NOTICE.md)。
