@@ -1,0 +1,54 @@
+{
+  "extra_animation": {
+    "extra0": "#outfit_toggles",
+    "extra1": "#weapon_mode",
+    "extra2": "",
+    "extra3": "",
+    "extra4": "",
+    "extra5": "",
+    "extra6": "",
+    "extra7": ""
+  },
+  "extra_animation_buttons": [
+    {
+      "id": "outfit_toggles",
+      "name": "服装与配饰开关",
+      "config_forms": [
+        {
+          "type": "checkbox",
+          "title": "隐藏头饰 / 帽子",
+          "description": "隐藏或显示帽子、头纱或发饰",
+          "value": "v.roaming.B"
+        },
+        {
+          "type": "checkbox",
+          "title": "隐藏外套 / 燕尾外摆",
+          "description": "脱卸外层衣摆（保留完整内搭）",
+          "value": "v.roaming.C"
+        },
+        {
+          "type": "checkbox",
+          "title": "隐藏背后武器 / 背饰",
+          "description": "隐藏或显示平时背后挂载的专属武器或背饰",
+          "value": "v.roaming.staff_back"
+        }
+      ]
+    },
+    {
+      "id": "weapon_mode",
+      "name": "武器显示模式",
+      "config_forms": [
+        {
+          "type": "radio",
+          "title": "主手 SwordItem 武器模式",
+          "description": "切换专属武器替换或原版武器显示",
+          "value": "v.roaming.weapon_mode",
+          "labels": {
+            "专属武器替换": "v.roaming.weapon_mode=0;",
+            "原版武器显示": "v.roaming.weapon_mode=1;"
+          }
+        }
+      ]
+    }
+  ]
+}
