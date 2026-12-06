@@ -1,0 +1,64 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.player.post_main": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "on_entry": [
+            "v.next_idle = math.random_integer(1, 3);"
+          ],
+          "transitions": [
+            {
+              "idle_alt_1": "!query.is_moving && !ctrl.playing_extra_animation && v.next_idle == 1 && query.anim_time > 8.0"
+            },
+            {
+              "idle_alt_2": "!query.is_moving && !ctrl.playing_extra_animation && v.next_idle == 2 && query.anim_time > 8.0"
+            }
+          ],
+          "blend_transition": 0.2
+        },
+        "idle_alt_1": {
+          "animations": ["idle_alt_1"],
+          "transitions": [
+            {
+              "default": "query.is_moving || ctrl.playing_extra_animation || query.any_animation_finished"
+            }
+          ],
+          "blend_transition": 0.2
+        },
+        "idle_alt_2": {
+          "animations": ["idle_alt_2"],
+          "transitions": [
+            {
+              "default": "query.is_moving || ctrl.playing_extra_animation || query.any_animation_finished"
+            }
+          ],
+          "blend_transition": 0.2
+        }
+      }
+    },
+    "controller.animation.player.post_swing": {
+      "initial_state": "idle",
+      "states": {
+        "idle": {
+          "transitions": [
+            {
+              "bcombat_slash": "ysm.swinging && ysm.swinging_arm == 0 && ctrl.bcombat_attack_animation != ''"
+            }
+          ],
+          "blend_transition": 0.1
+        },
+        "bcombat_slash": {
+          "animations": ["swing_hand"],
+          "transitions": [
+            {
+              "idle": "!ysm.swinging || query.any_animation_finished"
+            }
+          ],
+          "blend_transition": 0.1
+        }
+      }
+    }
+  }
+}

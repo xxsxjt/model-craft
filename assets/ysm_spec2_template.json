@@ -1,0 +1,88 @@
+{
+  "spec": 2,
+  "metadata": {
+    "name": "character_name",
+    "tips": "Character model built for YSM 2.3 - 2.6.5 (MC 1.20.1 / 1.21.1 / 26.1.2)",
+    "license": {
+      "type": "All Rights Reserved"
+    },
+    "authors": [
+      {
+        "name": "AuthorName",
+        "role": "Model & Animation",
+        "comment": ""
+      }
+    ]
+  },
+  "properties": {
+    "height_scale": 0.95,
+    "width_scale": 0.95,
+    "disable_preview_rotation": false,
+    "gui_no_lighting": false,
+    "all_cutout": false,
+    "merge_multiline_expr": true,
+    "extra_animation_names": {
+      "extra0": "Emote 1"
+    },
+    "extra_animation_buttons": [
+      {
+        "id": "toggle_hat",
+        "name": "Hat / Headpiece",
+        "config_forms": [
+          {
+            "type": "checkbox",
+            "title": "Hide Hat",
+            "value": "v.roaming.B"
+          }
+        ]
+      },
+      {
+        "id": "weapon_mode",
+        "name": "Weapon Mode",
+        "config_forms": [
+          {
+            "type": "radio",
+            "title": "Held Sword Appearance",
+            "labels": {
+              "0": "Custom Weapon",
+              "1": "Vanilla / Mod Weapon"
+            },
+            "value": "v.roaming.weapon_mode"
+          }
+        ]
+      }
+    ]
+  },
+  "files": {
+    "player": {
+      "model": {
+        "main": "models/main.json",
+        "arm": "models/arm.json"
+      },
+      "texture": [
+        {
+          "uv": "textures/default.png",
+          "pbr": false
+        }
+      ],
+      "animation": {
+        "main": "animations/main.animation.json",
+        "arm": "animations/arm.animation.json",
+        "fp_arm": "animations/fp.arm.animation.json",
+        "extra": "animations/extra.animation.json",
+        "iss": "animations/iss.animation.json",
+        "slashblade": "animations/slashblade.animation.json",
+        "tac": "animations/tac.animation.json",
+        "tlm": "animations/tlm.animation.json",
+        "im": "animations/im.animation.json",
+        "parcool": "animations/parcool.animation.json",
+        "carryon": "animations/carryon.animation.json",
+        "swem": "animations/swem.animation.json"
+      },
+      "animation_controllers": [
+        "controller/combat_and_idle.json"
+      ]
+    },
+    "language_path": "lang"
+  }
+}

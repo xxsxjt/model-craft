@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""YSM 1.20.1 Model Integrity Auditor & Auto-Fixer.
+"""YSM Model Integrity Auditor & Auto-Fixer (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2).
 
-Checks an unpacked YSM directory or .zip archive for common in-game bugs:
+Checks an unpacked YSM directory or .zip archive for common in-game bugs & modern spec issues:
   1. Orphan parent bones
   2. Per-Face UV cubes retaining `"mirror": true` (causes inverted lighting / black shadows in-game!)
   3. Out-of-bounds UV coordinates
   4. Invisible held-item trap (RightHandLocator or its parent wrapper scaled to 0 by default in arm.animation.json)
-  5. Texture size, quadrant pixel usage, and texel density (px/MC-unit) summary
-  6. ysm.json metadata, ysmGlow count, and ISS animation registration
+  5. Texture size, quadrant pixel usage, texel density (px/MC-unit), and YSM 2.6.5 semi-transparent pixel ratio
+  6. Modern spec: 2 manifest audit: animation slots (main/arm/fp_arm/extra/iss/slashblade/tac/tlm/im/parcool/carryon/swem),
+     animation_controllers, projectiles, vehicles, lang/, SlashBlade 4-locator completeness, and TLM BackpackLocator
 
 Usage:
   python3 scripts/audit_ysm.py <pack_dir_or_zip> [--fix]
@@ -19,14 +20,13 @@ import json
 import os
 import sys
 import zipfile
-from collections import Counter
 
 import numpy as np
 from PIL import Image
 
 
 def load_pack_files(path):
-    """Returns (is_zip, files_dict_or_root) and helper readers."""
+    """Returns (is_zip, list_files_fn, read_bytes_fn)."""
     if os.path.isdir(path):
         def read_bytes(rel):
             fp = os.path.join(path, rel)
@@ -43,7 +43,6 @@ def load_pack_files(path):
     elif zipfile.is_zipfile(path):
         zf = zipfile.ZipFile(path, 'r')
         names = sorted(zf.namelist())
-        # Support optional single root folder inside zip
         prefix = ''
         if not any(n == 'ysm.json' for n in names):
             for n in names:
@@ -70,6 +69,7 @@ def audit_pack(path, auto_fix=False):
         auto_fix = False
 
     files = list_files()
+    file_set = set(files)
     issues = []
     warnings = []
 
@@ -81,8 +81,12 @@ def audit_pack(path, auto_fix=False):
     else:
         ysm = json.loads(ysm_raw.decode('utf-8'), strict=False)
 
-    # 2. Locate main model & primary texture
-    main_rel = ysm.get('files', {}).get('player', {}).get('model', {}).get('main', 'models/main.json')
+    spec_ver = ysm.get('spec', 'legacy')
+    files_sec = ysm.get('files', {})
+    player_sec = files_sec.get('player', {})
+
+    # 2. Locate main model
+    main_rel = player_sec.get('model', {}).get('main', 'models/main.json')
     main_raw = read_bytes(main_rel)
     if not main_raw:
         issues.append(f"Missing main model: {main_rel}")
@@ -132,13 +136,47 @@ def audit_pack(path, auto_fix=False):
     if oob_uv > 0:
         warnings.append(f"Found {oob_uv} face UVs slightly outside [0..{uv_w}, 0..{uv_h}]")
 
-    # Save auto-fixed main.json
     if auto_fix and mirror_perface:
         with open(os.path.join(path, main_rel), 'w', encoding='utf-8') as f:
             json.dump(model, f, ensure_ascii=False, separators=(',', ':'))
 
-    # 3. Check generic RightHandLocator invisible-weapon trap
-    arm_rel = ysm.get('files', {}).get('player', {}).get('animation', {}).get('arm', 'animations/arm.animation.json')
+    # 3. Check registered animations, controllers, projectiles, vehicles & mod locators
+    anim_map = player_sec.get('animation', {})
+    missing_refs = []
+    for slot, rel in anim_map.items():
+        if isinstance(rel, str) and rel not in file_set:
+            missing_refs.append(f"animation.{slot} -> {rel}")
+    for ctrl in player_sec.get('animation_controllers', []):
+        if isinstance(ctrl, str) and ctrl not in file_set:
+            missing_refs.append(f"animation_controller -> {ctrl}")
+    for section_name in ('projectiles', 'vehicles'):
+        entries = files_sec.get(section_name, [])
+        if isinstance(entries, list):
+            for idx, entry in enumerate(entries):
+                if isinstance(entry, dict):
+                    for field in ('model', 'texture', 'animation'):
+                        val = entry.get(field)
+                        if isinstance(val, str) and val not in file_set:
+                            missing_refs.append(f"{section_name}[{idx}].{field} -> {val}")
+    if missing_refs:
+        issues.append(f"Missing referenced files ({len(missing_refs)}): {missing_refs[:8]}")
+
+    # SlashBlade 2.3+ 4-locator completeness check
+    if 'slashblade' in anim_map:
+        sb_req = ['BladeLocator', 'SheathLocator', 'LeftWaistLocator', 'RightWaistLocator']
+        sb_missing = [n for n in sb_req if n not in bmap]
+        if sb_missing:
+            warnings.append(
+                f"SlashBlade animation registered, but missing required locators {sb_missing} "
+                "(YSM falls back to legacy flat swing unless all 4 locators exist)."
+            )
+
+    # Touhou Little Maid 2.4+ BackpackLocator check
+    if 'tlm' in anim_map and 'BackpackLocator' not in bmap:
+        warnings.append("TLM (`tlm`) animation registered, but `BackpackLocator` bone not found in main model.")
+
+    # 4. Check generic RightHandLocator invisible-weapon trap
+    arm_rel = anim_map.get('arm', 'animations/arm.animation.json')
     arm_raw = read_bytes(arm_rel)
     if arm_raw and 'RightHandLocator' in bmap:
         arm_txt = arm_raw.decode('utf-8', errors='ignore')
@@ -151,8 +189,8 @@ def audit_pack(path, auto_fix=False):
                 )
                 break
 
-    # 4. Texture & texel density summary
-    tex_entries = ysm.get('files', {}).get('player', {}).get('texture', [])
+    # 5. Texture, texel density & YSM 2.6.5 semi-transparency audit
+    tex_entries = player_sec.get('texture', [])
     tex_rel = None
     if tex_entries:
         first = tex_entries[0]
@@ -168,7 +206,16 @@ def audit_pack(path, auto_fix=False):
             tw, th = im.size
             sx, sy = tw / uv_w, th / uv_h
             arr = np.array(im)
-            a = arr[:, :, 3] > 0
+            alpha = arr[:, :, 3]
+            a = alpha > 0
+            semi_cnt = int(np.sum((alpha > 0) & (alpha < 255)))
+            opaque_or_semi = int(np.sum(a))
+            semi_pct = (100.0 * semi_cnt / opaque_or_semi) if opaque_or_semi > 0 else 0.0
+            if semi_pct > 15.0:
+                warnings.append(
+                    f"Semi-transparent pixels = {semi_pct:.1f}% ({semi_cnt} px). "
+                    "YSM 2.6.5 optimizes opaque rendering; high semi-transparency can reduce FPS."
+                )
             hm, wm = th // 2, tw // 2
             q_tl = int(np.sum(a[:hm, :wm]))
             q_tr = int(np.sum(a[:hm, wm:]))
@@ -194,20 +241,26 @@ def audit_pack(path, auto_fix=False):
             med_d = float(np.median(dens)) if dens else 0.0
             p90_d = float(np.percentile(dens, 90)) if dens else 0.0
             tex_info = (
-                f"{tex_rel} ({tw}x{th}, UV {uv_w}x{uv_h}) | "
+                f"{tex_rel} ({tw}x{th}, UV {uv_w}x{uv_h}, semi_alpha={semi_pct:.1f}%) | "
                 f"quadrants TL={q_tl} TR={q_tr} BL={q_bl} BR={q_br} | "
                 f"density median={med_d:.2f} (~{16*med_d:.0f}x), p90={p90_d:.2f} (~{16*p90_d:.0f}x)"
             )
 
     glow_cnt = sum(1 for b in bones if b['name'].startswith('ysmGlow'))
-    has_iss = 'iss' in ysm.get('files', {}).get('player', {}).get('animation', {})
+    anim_slots = sorted(anim_map.keys())
+    ctrl_cnt = len(player_sec.get('animation_controllers', []))
+    proj_cnt = len(files_sec.get('projectiles', [])) if isinstance(files_sec.get('projectiles'), list) else 0
+    veh_cnt = len(files_sec.get('vehicles', [])) if isinstance(files_sec.get('vehicles'), list) else 0
     btns = len(ysm.get('properties', {}).get('extra_animation_buttons', []))
+    lang_path = files_sec.get('language_path', 'lang')
+    lang_files = [f for f in files if f.startswith(f"{lang_path}/") and f.endswith('.json')]
 
     print(f"=== YSM AUDIT: {path} ===")
-    print(f"  Name      : {ysm.get('metadata', {}).get('name', '(unnamed)')}")
+    print(f"  Name      : {ysm.get('metadata', {}).get('name', '(unnamed)')} (spec={spec_ver})")
     print(f"  Geometry  : {len(bones)} bones ({glow_cnt} ysmGlow), {total_cubes} cubes, orphans={len(orphans)}")
     print(f"  Texture   : {tex_info}")
-    print(f"  YSM Extras: wheel_buttons={btns}, iss_registered={has_iss}")
+    print(f"  Animations: slots={anim_slots} | controllers={ctrl_cnt} | wheel_buttons={btns}")
+    print(f"  YSM 2.5+  : projectiles={proj_cnt}, vehicles={veh_cnt}, i18n={len(lang_files)} ({lang_files})")
     for w in warnings:
         print(f"  [WARN]  {w}")
     for e in issues:
@@ -218,9 +271,9 @@ def audit_pack(path, auto_fix=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Audit and optionally auto-fix a YSM 1.20.1 model package.")
+    ap = argparse.ArgumentParser(description="Audit and optionally auto-fix a YSM (2.3 - 2.6.5) model package.")
     ap.add_argument('path', help="Path to unpacked YSM directory or .zip file")
-    ap.add_argument('--fix', action='store_true', help="Auto-fix mirror+Per-Face UV and orphan knee bones in place")
+    ap.add_argument('--fix', action='store_true', help="Auto-fix Per-Face UV mirror flags in place")
     args = ap.parse_args()
     issues, _ = audit_pack(args.path, auto_fix=args.fix)
     sys.exit(1 if issues else 0)
