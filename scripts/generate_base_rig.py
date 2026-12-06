@@ -134,14 +134,20 @@ def paint_texture(hair_rgb, eye_rgb, pri_rgb, sec_rgb, acc_rgb):
     px[7, 13] = (218, 138, 138, 255)
     px[8, 13] = (218, 138, 138, 255)
 
-    # 2. [32..64, 0..32] Silky vertical hair strand texture (ZERO horizontal stripes!)
-    strand_cols = [hair_sh, hair_mid, hair_hi, hair_mid, hair_dk, hair_mid, hair_hi, hair_sh]
+    # 2. [32..64, 0..32] Silky smooth multi-tone hair texture (broad soft volume, zero barcode stripes!)
     for y in range(32):
-        # Very gentle top-to-bottom depth shift (smooth, no banding)
-        fade = 1.0 - 0.06 * abs((y / 31.0) - 0.35)
+        fy = y / 31.0
+        # Gentle anime crown-to-tip sheen + soft root/tip depth
+        v_gain = 1.04 - 0.14 * abs(fy - 0.28)
         for x in range(32):
-            base = strand_cols[x % len(strand_cols)]
-            px[32 + x, y] = (*shift_color(base, fade), 255)
+            # 2 broad soft locks across 32px (16px per lock) with smooth edge falloff
+            fx = abs(((x % 16) / 15.0) * 2.0 - 1.0)
+            edge_t = (fx ** 1.7) * 0.45
+            col = tuple(
+                int(max(0, min(255, round((hair_hi[i] * (1.0 - edge_t) + hair_sh[i] * edge_t) * v_gain))))
+                for i in range(3)
+            )
+            px[32 + x, y] = (*col, 255)
 
     # 3. [64..96, 0..32] Outfit Primary Bodice (with center placket, gold buttons & trim)
     fill_rect(64, 0, 32, 32, pri_rgb)
@@ -247,38 +253,49 @@ def build_main_model():
                 make_cube([-2.4, 11.4, -1.55], [4.8, 2.8, 3.1], 128, 0, 32, 20),
             ],
         },
-        # Multi-stage angled A-line pleated skirt (toggleable outer layer)
+        # Multi-stage 4-quadrant articulated A-line pleated skirt (toggleable via OuterSkirt + anti-clipping physics in parallel4!)
+        {"name": "OuterSkirt", "parent": "Waist", "pivot": [0, 14.2, 0]},
         {
-            "name": "OuterSkirt",
-            "parent": "Waist",
-            "pivot": [0, 14.2, 0],
+            "name": "OuterSkirt_Front",
+            "parent": "OuterSkirt",
+            "pivot": [0, 14.2, -1.6],
             "cubes": [
-                # Upper hip flare (8 panels around perimeter)
                 make_cube([-2.7, 10.2, -2.15], [5.4, 4.2, 0.65], 96, 0, 32, 22, rotation=[-14, 0, 0], pivot=[0, 14.2, -1.6]),
-                make_cube([-2.7, 10.2, 1.50], [5.4, 4.2, 0.65], 96, 0, 32, 22, rotation=[14, 0, 0], pivot=[0, 14.2, 1.6]),
-                make_cube([-3.15, 10.2, -1.7], [0.65, 4.2, 3.4], 96, 0, 32, 22, rotation=[0, 0, 14], pivot=[-2.5, 14.2, 0]),
-                make_cube([2.50, 10.2, -1.7], [0.65, 4.2, 3.4], 96, 0, 32, 22, rotation=[0, 0, -14], pivot=[2.5, 14.2, 0]),
-                # Diagonal corner pleats
-                make_cube([-3.0, 10.2, -2.0], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[-12, -35, 10], pivot=[-2.3, 14.2, -1.4]),
-                make_cube([1.6, 10.2, -2.0], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[-12, 35, -10], pivot=[2.3, 14.2, -1.4]),
-                make_cube([-3.0, 10.2, 1.35], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[12, 35, 10], pivot=[-2.3, 14.2, 1.4]),
-                make_cube([1.6, 10.2, 1.35], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[12, -35, -10], pivot=[2.3, 14.2, 1.4]),
+                make_cube([-3.1, 6.6, -2.95], [6.2, 4.0, 0.65], 96, 12, 32, 20, rotation=[-7, 0, 0], pivot=[0, 10.4, -2.55]),
             ],
         },
         {
-            "name": "OuterSkirtLower",
+            "name": "OuterSkirt_Back",
             "parent": "OuterSkirt",
-            "pivot": [0, 10.4, 0],
+            "pivot": [0, 14.2, 1.6],
             "cubes": [
-                # Softened 2nd-stage gravity drape (-6 deg continuation with 0.2u overlap)
-                make_cube([-3.1, 6.6, -2.95], [6.2, 4.0, 0.65], 96, 12, 32, 20, rotation=[-7, 0, 0], pivot=[0, 10.4, -2.55]),
+                make_cube([-2.7, 10.2, 1.50], [5.4, 4.2, 0.65], 96, 0, 32, 22, rotation=[14, 0, 0], pivot=[0, 14.2, 1.6]),
                 make_cube([-3.1, 6.6, 2.30], [6.2, 4.0, 0.65], 96, 12, 32, 20, rotation=[7, 0, 0], pivot=[0, 10.4, 2.55]),
+            ],
+        },
+        {
+            "name": "OuterSkirt_Right",
+            "parent": "OuterSkirt",
+            "pivot": [-2.5, 14.2, 0],
+            "cubes": [
+                make_cube([-3.15, 10.2, -1.7], [0.65, 4.2, 3.4], 96, 0, 32, 22, rotation=[0, 0, 14], pivot=[-2.5, 14.2, 0]),
+                make_cube([-3.0, 10.2, -2.0], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[-12, -35, 10], pivot=[-2.3, 14.2, -1.4]),
+                make_cube([-3.0, 10.2, 1.35], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[12, 35, 10], pivot=[-2.3, 14.2, 1.4]),
                 make_cube([-3.95, 6.6, -2.2], [0.65, 4.0, 4.4], 96, 12, 32, 20, rotation=[0, 0, 7], pivot=[-3.45, 10.4, 0]),
-                make_cube([3.30, 6.6, -2.2], [0.65, 4.0, 4.4], 96, 12, 32, 20, rotation=[0, 0, -7], pivot=[3.45, 10.4, 0]),
-                # 4 lower corner pleats
                 make_cube([-3.65, 6.6, -2.7], [1.8, 4.0, 0.6], 96, 12, 24, 20, rotation=[-6, -38, 6], pivot=[-3.0, 10.4, -2.2]),
-                make_cube([1.85, 6.6, -2.7], [1.8, 4.0, 0.6], 96, 12, 24, 20, rotation=[-6, 38, -6], pivot=[3.0, 10.4, -2.2]),
                 make_cube([-3.65, 6.6, 2.1], [1.8, 4.0, 0.6], 96, 12, 24, 20, rotation=[6, 38, 6], pivot=[-3.0, 10.4, 2.2]),
+            ],
+        },
+        {
+            "name": "OuterSkirt_Left",
+            "parent": "OuterSkirt",
+            "pivot": [2.5, 14.2, 0],
+            "cubes": [
+                make_cube([2.50, 10.2, -1.7], [0.65, 4.2, 3.4], 96, 0, 32, 22, rotation=[0, 0, -14], pivot=[2.5, 14.2, 0]),
+                make_cube([1.6, 10.2, -2.0], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[-12, 35, -10], pivot=[2.3, 14.2, -1.4]),
+                make_cube([1.6, 10.2, 1.35], [1.4, 4.2, 0.65], 96, 0, 24, 22, rotation=[12, -35, -10], pivot=[2.3, 14.2, 1.4]),
+                make_cube([3.30, 6.6, -2.2], [0.65, 4.0, 4.4], 96, 12, 32, 20, rotation=[0, 0, -7], pivot=[3.45, 10.4, 0]),
+                make_cube([1.85, 6.6, -2.7], [1.8, 4.0, 0.6], 96, 12, 24, 20, rotation=[-6, 38, -6], pivot=[3.0, 10.4, -2.2]),
                 make_cube([1.85, 6.6, 2.1], [1.8, 4.0, 0.6], 96, 12, 24, 20, rotation=[6, -38, -6], pivot=[3.0, 10.4, 2.2]),
             ],
         },
@@ -387,6 +404,8 @@ def build_main_model():
             "parent": "HairAll",
             "pivot": [0, 25.0, 3.8],
             "cubes": [
+                # Seamless inner back-hair curtain (eliminates mid-back gaps completely!)
+                make_cube([-3.8, 17.5, 3.05], [7.6, 7.9, 0.75], 32, 0, 32, 32, rotation=[9, 0, 0], pivot=[0, 25.0, 3.5]),
                 # Upper back cascade (5 layered strands fanning gently outward)
                 make_cube([-4.2, 17.6, 3.1], [2.1, 7.8, 1.15], 32, 0, 16, 32, rotation=[9, -5, 4], pivot=[-3.2, 25.0, 3.6]),
                 make_cube([-2.5, 17.3, 3.3], [2.1, 8.1, 1.15], 32, 6, 16, 32, rotation=[10, -2, 1.5], pivot=[-1.5, 25.0, 3.8]),

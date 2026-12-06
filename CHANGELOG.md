@@ -4,6 +4,15 @@ All notable changes to `ysm-model-craft` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-06
+
+### Added
+- Standalone WebGL YSM 3D & in-game Minecraft shader previewer (`viewer/index.html`) with native Bedrock coordinates, 1:1 auto-fit bounding-box framing, 6 Minecraft shader presets, Per-Face `mirror: true` black-shadow simulation, `ysmGlow` emissive bloom, and bone toggles.
+- Dynamic 4-quadrant anti-clipping skirt physics (`OuterSkirt_Front` / `OuterSkirt_Back` / `OuterSkirt_Left` / `OuterSkirt_Right`) driven by `query.ground_speed`, `query.modified_distance_moved`, `query.is_riding`, and `query.is_sneaking` in `generate_base_rig.py` and `scaffold_animations.py`.
+
+### Changed
+- Eliminated mid-back hair gaps and softened hair texture shading into silky broad volume gradients in `scripts/generate_base_rig.py`.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added

@@ -88,8 +88,12 @@ VANILLA_MAIN_ANIMS = {
         "animation_length": 4.0,
         "bones": {
             "OuterSkirt": {"scale": "1 - v.roaming.hide_outer_skirt"},
+            "OuterSkirt_Front": {"rotation": ["math.min(34, 14 * query.ground_speed + math.abs(math.sin(query.modified_distance_moved * 38.17)) * 18 * math.min(1, query.ground_speed) + 28 * query.is_riding + 10 * query.is_sneaking)", 0, 0]},
+            "OuterSkirt_Back": {"rotation": ["-(16 * math.min(1.5, query.ground_speed) + math.abs(math.sin(query.modified_distance_moved * 38.17)) * 12 * math.min(1, query.ground_speed) + 18 * query.is_sneaking + 14 * query.is_riding + math.sin(query.anim_time * 120) * 2.5)", 0, 0]},
+            "OuterSkirt_Left": {"rotation": [0, 0, "-(10 * math.min(1.5, query.ground_speed) + math.sin(query.modified_distance_moved * 38.17) * 10 * math.min(1, query.ground_speed) + 12 * query.is_riding)"]},
+            "OuterSkirt_Right": {"rotation": [0, 0, "10 * math.min(1.5, query.ground_speed) - math.sin(query.modified_distance_moved * 38.17) * 10 * math.min(1, query.ground_speed) + 12 * query.is_riding"]},
             "HairOrnament": {"scale": "1 - v.roaming.hide_hairpin"},
-            "LongBackHair": {"rotation": ["2 + math.sin(query.anim_time * 90) * 2.5", 0, 0]},
+            "LongBackHair": {"rotation": ["-(10 * math.min(1.5, query.ground_speed) + math.sin(query.anim_time * 90) * 2.5)", 0, 0]},
         },
     },
 }
