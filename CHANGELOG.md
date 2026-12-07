@@ -1,8 +1,22 @@
 # Changelog
 
-All notable changes to `ysm-model-craft` are documented in this file.
+All notable changes to `model-craft` (formerly `ysm-model-craft`) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-07
+
+### Changed
+- **Repository Repositioning & Rename**: Evolved `xxsxjt/ysm-model-craft` into `xxsxjt/model-craft` — a universal, cross-engine 3D modeling & asset-craft Agent Skill covering Blender / Godot 4 / Unity / Unreal / Three.js (glTF 2.0, GLB, OBJ), Minecraft 3D Blocks / Items / Entities / Bosses / VFX, and Minecraft YSM 2.3–2.6.5 while preserving 100% backward-compatible YSM script and reference paths.
+- Rebuilt `SKILL.md`, `README.md`, `README.zh-CN.md`, and `NOTICE.md` around a multi-domain 3D router.
+
+### Added
+- `references/universal-3d-principles.md`: Engine-agnostic 3D engineering guide (coordinate systems & handedness, UV origins, pivot-first rigging, 4-quadrant cloth physics, texel density, luminance variance, binary cutout vs feathered VFX).
+- `references/universal-gltf-and-engines.md`: `.obj` / `.gltf` / `.glb` audit guide and Blender → glTF 2.0 / Godot 4 / Unity / Three.js export checklists.
+- `references/mc-entities-blocks-vfx.md`: Minecraft 3D block/item JSON discipline, 16×16 JAPPA pixel standards, Boss/entity pivot trees, `ModelPart` anti-inward-knee stance, feathered VFX, anti-spam particles, and Vanilla+ GUI design.
+- `scripts/audit_mesh.py`: Zero-dependency (Python stdlib) `.obj` / `.gltf` / `.glb` mesh auditor checking triangle counts, degenerate triangles, bounding box & ground alignment (`min_y`), missing UVs/normals, negative node scales, and external buffer/image URIs.
+- `scripts/audit_mc_json.py`: Zero-dependency (Python stdlib) Minecraft 3D block/item JSON auditor catching `uv_aspect_squash`, `multi_part_single_texture`, unresolved `#texture` aliases, invalid Java rotation angles, and out-of-bounds coordinates.
+- `tests/test_universal_auditors.py`: Unit test suite covering `audit_mesh.py` and `audit_mc_json.py`.
 
 ## [0.5.0] - 2026-12-06
 

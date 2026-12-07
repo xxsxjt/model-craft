@@ -1,88 +1,127 @@
-# ysm-model-craft
+# Model Craft
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](./README.md) | [简体中文](./README.zh-CN.md)
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
-[![YSM](https://img.shields.io/badge/YSM-2.3%20--%202.6.5-brightgreen.svg)](https://ysm.cfpa.team/wiki/)
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20%7C%201.21.1%20%7C%2026.1.2-orange.svg)](https://modrinth.com/mod/yes-steve-model)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
+[![glTF 2.0 / OBJ](https://img.shields.io/badge/3D-glTF_2.0_%7C_GLB_%7C_OBJ-orange.svg)](#universal-3d--cross-engine-tools)
+[![Minecraft + YSM 2.3–2.6.5](https://img.shields.io/badge/Minecraft-3D_JSON_%7C_YSM_2.3--2.6.5-2ea44f.svg)](#minecraft--ysm-tools)
 
-An AI Agent Skill and CLI engineering toolkit for creating, refining, auditing, animating, and packaging **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)** character models across **Minecraft 1.20.1, 1.21.1, and 26.1.2** (**Forge / Fabric / NeoForge**).
+A universal, open-source **3D Modeling & Asset-Craft Agent Skill** and CLI engineering toolkit — covering **general 3D pipelines (Blender, Godot 4, Unity, Unreal Engine, Three.js / glTF 2.0 / GLB / OBJ)**, **Minecraft 3D Blocks / Items / Entities / Bosses / VFX**, and **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)**.
 
-Licensed under **GNU AGPLv3** (see [LICENSE](./LICENSE)). For originality, public specification references, and third-party asset boundaries, see [NOTICE.md](./NOTICE.md).
+> Formerly `xxsxjt/ysm-model-craft`. All original YSM scripts, templates, references, and the WebGL previewer remain 100% backward-compatible in place.
 
-## Version & Animation Support Matrix
+---
 
-| Category | Coverage |
-| --- | --- |
-| **Minecraft / YSM** | MC `1.20.1` / `1.21.1` / `26.1.2`; YSM `2.3.x` / `2.4.x` / `2.5.x` / `2.6.5` (incl. Android / Linux client & rendering guidelines) |
-| **Modern `spec: 2` Features** | `fp_arm` first-person animations, `lang/` i18n (2.5.0+), `functions/*.molang` custom scripts, `projectiles` / `vehicles` entity replacements, Opus streaming audio, animation controllers, `gui_no_lighting`, `all_cutout`, `merge_multiline_expr` (2.6.4+) |
-| **Vanilla & Conditional Actions** | `main`, `pre_parallel0..7` / `parallel0..7`, `arm` (`eat` / `drink` / `shield` / `block` / `bow` / `spear` / `lance` [2.6.5+]), `SwordItem` dual-state weapon replacement, unlimited wheel animations (`extra`) |
-| **Ecosystem Mod Integrations** | Iron's Spells (`iss` 19 hooks + `ctrl.iss_animation`), Better Combat (`ctrl.bcombat_attack_animation`), SlashBlade / Resharpened (`slashblade` + 4-locator check), TaCZ (`tac` + `ctrl.tac_fire_mode`), Touhou Little Maid (`tlm` 12 actions + `chair$<id>` + `BackpackLocator`), Immersive Melodies (`im` 11 instruments + `ctrl.im_*`), ParCool, Carry On, SWEM, Create 6.x |
+## Why This Repo Exists
+
+AI coding agents and technical artists hit the exact same failure modes across every 3D engine: inverted normals from negative node scales or Per-Face `mirror: true`, stretched UVs on thin faces (`uv_aspect_squash`), flattened pivot hierarchies that break animations, floating bases (`min_y != 0`), single-texture prop blobs, dangling animation controller references, and hard cardboard-edge VFX.
+
+`model-craft` packages **cross-engine 3D engineering rules**, **zero-dependency CLI auditors**, **clean-room procedural rig/animation generators**, and an **interactive WebGL previewer** into a single reusable Agent Skill (`SKILL.md`).
+
+---
 
 ## Repository Layout
 
 ```text
-ysm-model-craft/
-├── SKILL.md                                # Agent Skill entrypoint (trigger & workflow spec)
-├── README.md                               # English documentation
-├── README.zh-CN.md                         # Simplified Chinese documentation
-├── LICENSE                                 # GNU Affero General Public License v3.0
-├── NOTICE.md                               # Original authorship, public spec attribution & asset policy
-├── CHANGELOG.md                            # Release history
-├── CONTRIBUTING.md                         # Contribution & clean-room guidelines
-├── SECURITY.md                             # Security & CLI safety guarantees
-├── .github/workflows/ci.yml                # GitHub Actions CI (syntax + synthetic unit tests)
-├── scripts/
-│   ├── generate_base_rig.py                # 100% original AGPLv3 parametric anime base-rig generator (43 bones, 77 sculpted cubes, all locators, 256x256 texture)
-│   ├── audit_ysm.py                        # Integrity auditor & auto-fixer (orphans, Per-Face UV mirror shadows, invisible swords, semi-alpha FPS warning, SlashBlade/TLM locators, spec: 2 ref checks)
-│   ├── scaffold_animations.py              # Non-destructive CLI scaffolder (--iss / --tlm / --fp-arm / --lance / --combat-controller / --i18n / --all)
-│   ├── add_iss_hooks.py                    # Dedicated Iron's Spells 19-hook generator
-│   ├── render_3view.py                     # Exact Bedrock 0°/90°/180° orthographic 3-view + audit crop renderer
-│   └── pack_ysm.py                         # Validated, non-overwriting YSM .zip packager
+model-craft/
+├── SKILL.md                             # Universal Agent Skill router
+├── README.md / README.zh-CN.md          # Bilingual documentation
+├── LICENSE / NOTICE.md / CHANGELOG.md   # GNU AGPLv3 + clean-room provenance
+├── CONTRIBUTING.md / SECURITY.md        # Contribution & security policies
 ├── references/
-│   ├── ysm-architecture.md                 # YSM 2.3–2.6.5 version matrix, spec: 2 schema, locators, properties, i18n & Molang
-│   ├── animations-and-mods.md              # Controllers, vanilla actions, first-person arms, projectiles/vehicles & mod integrations
-│   ├── blockbench-pixel-art.md             # Front-view priority, incremental locking, unified texel density & drape math
-│   └── troubleshooting.md                  # In-game diagnostics (single-side black shadow, invisible sword, SlashBlade fallback, 2.5+ keyframe rules, 2.6.5 semi-alpha FPS)
-├── assets/
-│   ├── ysm_spec2_template.json             # Modern YSM 2.5/2.6 spec: 2 manifest template
-│   ├── wheel_buttons_template.json         # Modular wheel switches (checkbox / radio) template
-│   ├── controller_combat_template.json     # Random idle + Better Combat animation controller template
-│   ├── iss_19_hooks_template.json          # ISS casting animation JSON skeleton
-│   ├── i18n_zh_cn_template.json            # YSM 2.5+ zh_cn i18n template
-│   └── i18n_en_us_template.json            # YSM 2.5+ en_us i18n template
+│   ├── universal-3d-principles.md       # Engine-agnostic coords, UVs, pivots, cloth, alpha
+│   ├── universal-gltf-and-engines.md    # glTF 2.0 / GLB / OBJ + Blender/Godot/Unity/Three.js
+│   ├── mc-entities-blocks-vfx.md        # MC 3D JSON blocks/items, Bosses, ModelPart, VFX, GUI
+│   ├── blockbench-pixel-art.md          # Pixel shading, luminance variance, Front-View priority
+│   ├── ysm-architecture.md              # YSM spec:2 manifest, locators, 2.3–2.6.5 features
+│   ├── animations-and-mods.md           # 12 YSM mod animation modules & Molang physics
+│   └── troubleshooting.md               # Root-cause fixes for rendering & rigging bugs
+├── scripts/
+│   ├── audit_mesh.py                    # [Universal] .obj / .gltf / .glb auditor (stdlib only)
+│   ├── audit_mc_json.py                 # [Minecraft] 3D block/item JSON auditor (stdlib only)
+│   ├── generate_base_rig.py             # [YSM] Clean-room AGPLv3 anime base-rig generator
+│   ├── scaffold_animations.py           # [YSM] 12-module YSM 2.6.5 animation & controller scaffolder
+│   ├── add_iss_hooks.py                 # [YSM] Iron's Spells 'n Spellbooks hook injector
+│   ├── audit_ysm.py                     # [YSM] YSM pack auditor & auto-fixer
+│   ├── render_3view.py                  # [YSM] Exact Bedrock 0°/90°/180° orthographic renderer
+│   └── pack_ysm.py                      # [YSM] Non-overwriting validator & packager
+├── assets/                              # Clean-room YSM spec:2, controller & i18n JSON templates
+├── viewer/
+│   └── index.html                       # Standalone WebGL YSM 3D & Minecraft shader previewer
 └── tests/
-    └── test_ysm_toolkit.py                 # Synthetic unit test suite
+    ├── test_universal_auditors.py       # Unit tests for audit_mesh.py & audit_mc_json.py
+    └── test_ysm_toolkit.py              # End-to-end tests for YSM rig/scaffold/audit/pack
 ```
 
-## Quick Start (CLI)
+---
 
-Requirements: Python 3.10+, `numpy`, `Pillow`.
+## Universal 3D & Cross-Engine Tools
+
+### 1. Audit `.obj`, `.gltf`, and `.glb` Meshes (Zero Dependencies)
 
 ```bash
-# 0. Start a brand-new anime YSM character with all 12 official animation modules
-python3 scripts/generate_base_rig.py my_character --name "My Character" --hair-color "#eef2f9" --outfit-primary "#b81d38" --with-all-animations
-
-# 1. Audit a YSM .zip or unpacked directory (and auto-fix Per-Face UV mirror shadows)
-python3 scripts/audit_ysm.py path/to/model.zip
-python3 scripts/audit_ysm.py path/to/unpacked_pack --fix
-
-# 2. Non-destructively scaffold animations, controllers & i18n
-python3 scripts/scaffold_animations.py path/to/unpacked_pack \
-  --iss --tlm --fp-arm --lance --combat-controller --i18n \
-  --draw-bone CustomWeapon --hide-bone BackStaff
-
-# 3. Render exact 0°/90°/180° orthographic 3-view + upper/lower audit crops
-python3 scripts/render_3view.py \
-  path/to/pack/models/main.json \
-  path/to/pack/textures/default.png \
-  preview_3view.png \
-  --title "Character Name" \
-  --audit-crops ./audit_crops
-
-# 4. Validate and safely pack without overwriting previous releases
-python3 scripts/pack_ysm.py path/to/unpacked_pack output/Character_YSM.zip --auto-fix
+python3 scripts/audit_mesh.py path/to/character.glb
+python3 scripts/audit_mesh.py path/to/scene.gltf
+python3 scripts/audit_mesh.py path/to/prop.obj
 ```
+
+Checks:
+- Vertex / face / triangle counts & degenerate (zero-area) triangles
+- Bounding box dimensions & ground alignment (`min_y ≈ 0`)
+- Missing `NORMAL` / `TEXCOORD_0` (or `vn` / `vt`) channels & out-of-bounds UVs
+- **Negative node scales** (which invert face winding & normals in WebGL / Godot / Unity)
+- Missing external buffer / image URIs in `.gltf`
+
+---
+
+## Minecraft & YSM Tools
+
+### 2. Audit Minecraft 3D Block & Item JSON Models (Zero Dependencies)
+
+```bash
+python3 scripts/audit_mc_json.py path/to/assets/<modid>/models/block/
+python3 scripts/audit_mc_json.py path/to/furnace.json
+```
+
+Detects:
+- `uv_aspect_squash` (>2.2× UV distortion from slapping `[0, 0, 16, 16]` onto thin faces)
+- `multi_part_single_texture` (complex 4+ element props sharing a single texture)
+- Unresolved `#texture` aliases
+- Invalid Java rotation angles (outside `{-45, -22.5, 0, 22.5, 45}`) and out-of-bounds coordinates (`[-16, 32]`)
+
+### 3. Build, Audit, Render & Pack YSM 2.3 – 2.6.5 Character Models
+
+Supports **Minecraft 1.20.1, 1.21.1, and 26.1.2 (Forge / Fabric / NeoForge)**:
+
+```bash
+# Optional deps for YSM 3-view rendering & procedural texture painting
+pip install pillow numpy
+
+# Generate a clean-room AGPLv3 anime YSM starter pack + all 12 animation modules (135 animations)
+python3 scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
+
+# Audit & auto-fix (orphans, Per-Face mirror:true black shadows, dangling controller refs, 2.6.5 slot keys)
+python3 scripts/audit_ysm.py ./my_pack --fix
+
+# Render exact Bedrock 0°/90°/180° orthographic 3-view + audit crops
+python3 scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
+
+# Validate and pack safely without overwriting existing zips
+python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip --auto-fix
+```
+
+### 4. Interactive WebGL Shader Previewer (`viewer/index.html`)
+
+Open `viewer/index.html` locally in any modern browser to load a YSM `.zip` or `main.json` + `.png` with native Bedrock coordinates, 1:1 auto-fit framing, 6 Minecraft shader presets (Vanilla, BSL, Complementary, Sildur's, SEUS, Midnight), Per-Face `mirror: true` black-shadow simulation, `ysmGlow` emissive bloom, and bone toggles.
+
+---
+
+## Using as an Agent Skill
+
+Point your AI coding agent (Claude Code, Codex, Gemini CLI, Cursor, etc.) at this repository or install it into your agent's skills directory. The root [`SKILL.md`](./SKILL.md) routes the agent automatically to the right reference doc and CLI auditor for `.gltf`/`.glb`/`.obj`, Minecraft 3D JSON/Entity/VFX, or YSM workflows.
+
+---
 
 ## Running Tests
 
@@ -91,9 +130,8 @@ python3 -m py_compile scripts/*.py tests/*.py
 python3 -m unittest discover -s tests -v
 ```
 
-## Governance & Attribution
+---
 
-- [NOTICE.md](./NOTICE.md) — Clean-room authorship statement, official YSM/Bedrock/Blockbench references, and third-party asset compliance
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — Synthetic-fixture testing & contribution workflow
-- [SECURITY.md](./SECURITY.md) — Scope & safe non-destructive CLI guarantees
-- [CHANGELOG.md](./CHANGELOG.md) — Version history
+## License & Provenance
+
+Released under the **GNU Affero General Public License v3.0 (GNU AGPLv3)** — see [LICENSE](./LICENSE) and [NOTICE.md](./NOTICE.md). Every script, reference guide, and template in this repository is 100% original clean-room work with zero third-party model or texture assets bundled.

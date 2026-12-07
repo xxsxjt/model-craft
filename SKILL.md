@@ -1,52 +1,65 @@
 ---
-name: ysm-model-craft
-description: "End-to-end engineering toolkit and workflow for creating, modifying, rigging, animating, auditing, and packaging Minecraft Yes Steve Model (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2) anime character models and Blockbench pixel textures. Includes a clean-room AGPLv3 anime base-rig generator, 12-module animation scaffolder (canonical YSM 2.6.5 slots), dangling-controller & mirror-shadow auditor, orthographic 3-view renderer, and non-overwriting packager."
+name: model-craft
+description: "Universal cross-engine 3D modeling, rigging, texturing, animation, auditing, and packaging Agent Skill covering Blender / Godot / Unity / Unreal / Three.js (glTF 2.0, GLB, OBJ), Minecraft 3D Blocks / Items / Entities / Bosses / VFX, and Minecraft Yes Steve Model (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2). Includes stdlib-only glTF/GLB/OBJ and Minecraft 3D JSON auditors, a clean-room AGPLv3 YSM anime base-rig generator, 12-module animation scaffolder, orthographic 3-view renderer, and WebGL shader previewer."
 license: GNU AGPLv3 (see LICENSE)
 ---
-# YSM Model Craft
+# Model Craft
 
-A complete, script-backed workflow for building, upgrading, auditing, and packaging Minecraft **Yes Steve Model (YSM 2.3 – 2.6.5)** character models across **Minecraft 1.20.1, 1.21.1, and 26.1.2 (Forge / Fabric / NeoForge)** without visual regressions or in-game rendering bugs.
+A universal, script-backed **3D modeling and asset-engineering Agent Skill** covering:
+
+1. **Universal 3D & Cross-Engine Assets** — Blender, Godot 4, Unity, Unreal Engine, Three.js / WebGL (`.gltf`, `.glb`, `.obj`)
+2. **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** — Java/Blockbench `.json`, `.bbmodel`, `ModelPart` entity rigs, 16×16 JAPPA pixel discipline, feathered VFX & particles
+3. **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)** — Anime character rigging, 12-module animation scaffolding, dangling-controller & mirror-shadow auditing, 3-view rendering, and WebGL shader previewing across **MC 1.20.1, 1.21.1, and 26.1.2**
 
 > All script, template, and reference paths below are relative to this skill's directory.
 
-## Quick Decision Table
+## Domain Router
 
-| Task | Entrypoint |
-| --- | --- |
-| **Start a brand-new anime YSM character** (clean-room AGPLv3 base rig + all locators + 256×256 texture) | `python3 scripts/generate_base_rig.py <out_dir> --name "<Name>" --hair-color "#hex" --outfit-primary "#hex" --with-all-animations` |
-| **Scaffold all 12 official YSM 2.6.5 animation modules, controllers & i18n** (zero dangling controller refs) | `python3 scripts/scaffold_animations.py <pack_dir> --all` |
-| **Audit or auto-fix a YSM `.zip` or folder** (orphans, `mirror: true` black shadows, dangling controller refs, 2.6.5 slot keys, geometry complexity) | `python3 scripts/audit_ysm.py <path> [--fix]` |
-| **Render exact Bedrock `0/90/180 deg` 3-view + audit crops** | `python3 scripts/render_3view.py <main.json> <tex.png> <out.png> --audit-crops <dir>` |
-| **Validate and safely pack without overwriting old versions** | `python3 scripts/pack_ysm.py <pack_dir> <out_zip> [--auto-fix]` |
+Pick the workflow matching the user's target format or engine:
 
-## Core Workflow
+| Domain / Format | Reference Docs | CLI Entrypoint |
+| --- | --- | --- |
+| **Universal 3D Principles** (coords, UVs, pivots, cloth physics, texel density, alpha discipline) | `references/universal-3d-principles.md` | — |
+| **glTF 2.0 / GLB / OBJ** (Blender → Godot / Unity / Unreal / Three.js) | `references/universal-gltf-and-engines.md` | `python3 scripts/audit_mesh.py <model.obj\|.gltf\|.glb>` |
+| **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** | `references/mc-entities-blocks-vfx.md`, `references/blockbench-pixel-art.md` | `python3 scripts/audit_mc_json.py <model.json\|dir>` |
+| **YSM New Anime Character** (clean-room AGPLv3 rig + 12 anim modules + 256×256 texture) | `references/ysm-architecture.md`, `references/animations-and-mods.md` | `python3 scripts/generate_base_rig.py <out_dir> --name "<Name>" --with-all-animations` |
+| **YSM Audit / Fix / Scaffold / Render / Pack** | `references/troubleshooting.md` | `scripts/audit_ysm.py`, `scripts/scaffold_animations.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py` |
 
-### Step 1: Start from Clean-Room Anime Base Rig OR Audit Existing Pack
+## Universal Core Workflow (All 3D Domains)
 
-- **New character from text or turnaround art**: Run `python3 scripts/generate_base_rig.py <out_dir> --with-all-animations` first instead of hand-coding a boxy Steve skeleton from scratch. It immediately generates an anime-proportioned rig (slim waist, 2-stage angled A-line skirt with inner shorts, layered bangs framing eyes cleanly, cascading back hair, all YSM 2.3–2.6.5 locators including all 4 SlashBlade locators + `BackpackLocator` + `PistolLocator`/`RifleLocator`, and 135 animations across all 12 official slots).
-- **Existing model edit**: Run `python3 scripts/audit_ysm.py <pack_dir_or_zip>`, define a **Protected List** of already-good bones/UV regions as read-only, and never overwrite prior `.zip` archives.
+1. **Audit First & Lock Protected Parts**: Before modifying any existing model, run the domain auditor (`audit_mesh.py`, `audit_mc_json.py`, or `audit_ysm.py`), define a **Protected List** of already-good bones/meshes/UV islands as read-only, and never overwrite previous versions (use incremental versions `v2`, `v3`, etc.).
+2. **Coordinate & Handedness Verification**: Verify Y-Up vs Z-Up, forward axis (`-Z` vs `+Z`), and UV origin (Top-Down in glTF/Bedrock vs Bottom-Up in OBJ/OpenGL) before writing geometry or transforms (`references/universal-3d-principles.md`).
+3. **Never Leave Negative Scale / Mirrored Normals**:
+   - In Blender/glTF: apply scale (`Ctrl+A -> Scale`) so no node exports with negative scale.
+   - In Bedrock/YSM Per-Face UV cubes: strip `"mirror": true` (`audit_ysm.py --fix`) to prevent single-side black shadows.
+4. **Pivot-First Rigging & Layered Construction**:
+   - Preserve authored pivot hierarchies (`.bbmodel` / armature joints) instead of flattening everything to world origin.
+   - Keep inner geometry complete under any toggleable outer layer (hats, coats, skirts, armor).
+   - Split long skirts/coats into 4-quadrant dynamic panels (front/back/left/right) for anti-clipping physics.
+5. **Crisp Alpha vs Feathered VFX**:
+   - Solid silhouettes (hair tips, cloth hems, foliage) use strict binary cutout (`alpha = 0` or `255`) to avoid z-sorting/alpha-halos and preserve opaque rendering speed.
+   - Energy beams, slash arcs, and spell auras use soft `alpha -> 0` feathered edges so planes never read as hard cardboard quads.
+6. **Automated Audit + Visual Self-Inspection**: Always pass the matching CLI auditor with zero errors and visually inspect standalone orthographic views (or `viewer/index.html` for YSM) before delivering.
 
-### Step 2: Surgically Customize Geometry & Pixel Textures
+## YSM Quick Command Reference
 
-1. Follow **Front View priority** whenever turnaround views conflict (`references/blockbench-pixel-art.md`).
-2. Keep inner layers complete under any toggleable outer layer (`OuterSkirt`, `HairOrnament`, hats, capes).
-3. Paint silky **vertical-only** hair shading on repeating strand tiles (never horizontal highlight stripes) and keep cutouts crisp (`alpha = 0` or `255`) for YSM 2.6.5 opaque rendering speed.
-4. Use child `ysmGlow*` bones parented under animated hair/accessory bones if adding self-luminous accents so parent animations stay intact.
+```bash
+# 1. Generate a clean-room AGPLv3 anime YSM 2.6.5 base rig + all 12 animation modules
+python3 scripts/generate_base_rig.py out_pack --name "MyCharacter" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
 
-### Step 3: Wire YSM 2.3 – 2.6.5 Features & Mod Integrations
+# 2. Scaffold all 12 official YSM 2.6.5 animation modules, controllers & i18n
+python3 scripts/scaffold_animations.py out_pack --all
 
-Read `references/ysm-architecture.md` and `references/animations-and-mods.md`:
+# 3. Audit & auto-fix (orphans, mirror:true black shadows, dangling controller refs, 2.6.5 slot keys)
+python3 scripts/audit_ysm.py out_pack --fix
 
-- **Canonical YSM 2.6.5 slot keys**: Use `irons_spell_books` (not `iss`) and `immersive_melodies` (not `im`) in `ysm.json -> files.player.animation`.
-- **Full 12-module scaffolding**: `scripts/scaffold_animations.py --all` populates `main`, `arm` (incl. 2.6.5 `lance`), `fp_arm`, `irons_spell_books`, `tlm`, `tac`, `parcool`, `carryon`, `swem`, `immersive_melodies`, `slashblade`, `controller/combat_and_idle.json` (plus its referenced `idle_alt_1`/`idle_alt_2`/`swing_hand` animations), and `lang/zh_cn.json` + `lang/en_us.json`.
+# 4. Render exact Bedrock 0/90/180 deg 3-view + audit crops
+python3 scripts/render_3view.py out_pack/models/main.json out_pack/textures/default.png out_3view.png --audit-crops crops/
 
-### Step 4: Validate, Render Standalone 3-View & Visually Self-Audit
+# 5. Validate and pack without overwriting prior versions
+python3 scripts/pack_ysm.py out_pack MyCharacter_v1.zip --auto-fix
+```
 
-1. Run `python3 scripts/pack_ysm.py <pack_dir> <new_version.zip> --auto-fix`.
-2. Render standalone `0/90/180 deg` 3-view + upper/lower crops via `scripts/render_3view.py` and visually inspect before delivering.
+## Asset Provenance Policy
 
-## Critical Gotchas
-
-- **Single-side black shadow in Minecraft**: Leaving `"mirror": true` on Per-Face UV cubes inverts face lighting normals. Always run `scripts/audit_ysm.py --fix`.
-- **Dangling controller references**: Every animation name listed in `animation_controllers` must exist in an animation JSON (`audit_ysm.py` enforces this as an error).
-- **Third-party model asset policy**: Never reuse any third-party geometry, textures, or animations. See `NOTICE.md`.
+Never copy, bundle, or reuse third-party commercial or closed-source geometry, textures, or animations. See `NOTICE.md`.
