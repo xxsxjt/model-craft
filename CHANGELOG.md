@@ -4,6 +4,15 @@ All notable changes to `model-craft` (formerly `ysm-model-craft`) are documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-07
+
+### Changed
+- **Major Upgrade to `scripts/generate_base_rig.py`**: Rebuilt the clean-room AGPLv3 anime YSM starter rig from 78 boxy cubes to **144 sculpted cubes (97 angled, 52 bones, 512×512 crisp pixel texture)** featuring:
+  - 3D layered blinkable facial rig (`RightEyeGroup`, `LeftEyeGroup`, `RightEyelid`, `LeftEyelid`, `Mouth`) with double specular highlights, curved upper eyelashes, and brows.
+  - Rounded multi-facet hair crown dome, 16-strand layered bangs, 3-segment curved side-locks, 23-strand cascading S-curve back hair, and optional `--hair-tip-color` ombre/peekaboo tips.
+  - Parametric style presets: `--hair-style` (`long_wavy` | `long_straight` | `shoulder_bob`), `--skirt-style` (`victorian_long` | `pleated_short` | `coat_tails`), and `--sleeve-style` (`bishop` | `fitted` | `short`).
+  - Slim hourglass torso (split chest/waist UV), natural 7° A-pose arms, 16-panel curved 4-quadrant dynamic anti-clipping skirt, tapered anime legs/ankles, and 7-cube sculpted heeled shoes with instep bows.
+
 ## [1.0.0] - 2026-12-07
 
 ### Changed
