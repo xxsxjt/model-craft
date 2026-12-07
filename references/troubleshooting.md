@@ -61,3 +61,14 @@ Verified root causes and exact fixes for the most common YSM / GeckoLib / Blockb
 - **Symptom**: A right-hand weapon appears on the viewer's right in Front `0 deg` preview (looking left-handed).
 - **Root Cause**: Negating `X` during orthographic Front projection horizontally flips the character. In Bedrock coordinates facing `-Z`, `-X` is the character's right side (viewer's left in Front view) and `+X` is the character's left side (viewer's right in Front view).
 - **Fix**: Use `scripts/render_3view.py` with default true handedness (`+X` on viewer's right) and always verify asymmetrical props against `RightHand` (`X < 0`) and `LeftHand` (`X > 0`).
+
+
+## 8. High-Craftsmanship Silhouette & Anti-Regression Rules (v1.3.0)
+
+1. **Never Build Long Skirts as Single Rigid Straight-Cut Planks**: Any dress/skirt longer than ~11.5 units must be split into **2 articulated vertical tiers** (`Upper` at waist + `_Lower` child bone hinged at knee height with delayed-phase `parallel4` Molang), AND the bottom hem texture must use **binary `alpha = 0` scalloped/ruffled lace cutouts** rather than a flat straight rectangular edge.
+2. **Back Hair (`HairBack` → `LongBackHair`) Continuity**:
+   - Never replace cascading back hair with 12 separated dark-bordered vertical cylinders ("fence-post/bamboo pipes"). Use overlapping thin curved hair sheets (`thickness ~0.34`, fanned around the head) with fine multi-strand vertical shading.
+   - Compensate directional-lighting brightness on downward/backward-tilted `LongBackHair` sheets so they blend seamlessly into `HairBack` with zero horizontal "mushroom-cap" luminance drop, and maintain full 18-tone shadow-to-highlight contrast (never wash hair out into flat pastel).
+3. **Sculpted Footwear (Never Wrap Feet in a Giant Brick)**: When converting boots to low-cut loafers, keep the sculpted curved toe box, instep slope, arch, and slender heel (`LeftXiezi` + `LeftXieziDown`), paint inner `LeftFoot`/`RightFoot` to match the stocking color (zero bare ankle gap), and never hide clipping by wrapping the foot in a giant `4×2×6.8` rectangular box.
+4. **Clean Stepped Hats (No `0° + 45°` Intersecting Squares)**: Never fake round berets or top hats by overlapping identical `0°` and `45°` cubes (which creates jagged star-gear edges and Z-fighting). Use clean stepped voxel tiers with dedicated `up`/`down` brim UVs, and always verify Back & Side views at 300% zoom for zero hair-crown poke-through.
+5. **1-to-1 Part-by-Part Zoom Audit Before Delivery**: Always inspect 300% zoomed crops of **(a) Hat/Headband/Back-Hair**, **(b) Chest/Collar/Sleeves**, **(c) Skirt Front/Side/Back**, and **(d) Shoes Front/Side/Back** before delivering — never judge solely from a tiny full-body thumbnail.

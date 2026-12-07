@@ -295,6 +295,42 @@ def audit_pack(path, auto_fix=False):
                 f"density median={med_d:.2f} (~{16*med_d:.0f}x), p90={p90_d:.2f} (~{16*p90_d:.0f}x)"
             )
 
+    # Hard Craftsmanship Quality Gates (v1.3.0)
+    children_by_parent = {}
+    for b in bones:
+        par = b.get("parent")
+        if par:
+            children_by_parent.setdefault(par, []).append(b["name"])
+
+    for b in bones:
+        bn = b["name"]
+        bn_l = bn.lower()
+        cubes = b.get("cubes", [])
+        # Gate A: Rigid single-slab long skirt (>11.5u tall with no child hinge)
+        if ("skirt" in bn_l or "tailcoat" in bn_l) and not bn_l.endswith("_lower"):
+            tall = [c for c in cubes if c["size"][1] > 11.5]
+            if tall and not children_by_parent.get(bn):
+                warnings.append(
+                    f"RIGID LONG SKIRT `{bn}`: {len(tall)} cube(s) >11.5u tall without a hinged `_Lower` child bone "
+                    "(split into 2 articulated tiers with delayed-phase Molang + alpha=0 scalloped lace hem)."
+                )
+        # Gate B: Blocky rectangular shoe brick
+        if any(k in bn_l for k in ("xiezi", "shoe", "boot")):
+            bricks = [c for c in cubes if c["size"][0] >= 3.6 and c["size"][2] >= 5.8 and c["size"][1] >= 1.8]
+            if bricks:
+                warnings.append(
+                    f"BLOCKY SHOE BRICK `{bn}`: found giant box {bricks[0]['size']} "
+                    "(preserve sculpted curved toe, instep slope, arch, and slender heel instead of wrapping in one brick)."
+                )
+        # Gate C: 0-deg + 45-deg intersecting hat cubes (causes jagged gear-tooth edges)
+        if any(k in bn_l for k in ("hat", "beret")):
+            y_rots = [abs((c.get("rotation") or [0, 0, 0])[1]) for c in cubes]
+            if any(abs(r - 45.0) < 2.0 for r in y_rots) and any(r < 2.0 for r in y_rots):
+                warnings.append(
+                    f"HAT 45-DEG INTERSECTION `{bn}`: overlapping 0° and 45° cubes create jagged star-gear edges "
+                    "(use clean stepped voxel tiers instead)."
+                )
+
     glow_cnt = sum(1 for b in bones if b["name"].startswith("ysmGlow"))
     anim_slots = sorted(anim_map.keys())
     ctrl_cnt = len(player_sec.get("animation_controllers", []))

@@ -4,6 +4,12 @@ All notable changes to `model-craft` (formerly `ysm-model-craft`) are documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-07
+
+### Added
+- **Hard Craftsmanship Quality Gates in `scripts/audit_ysm.py`**: Automatically detects rigid single-slab long skirts (`>11.5u` without a hinged `_Lower` child bone), blocky rectangular shoe bricks, and `0°+45°` jagged intersecting hat cubes.
+- **Anti-Regression Playbook in `references/troubleshooting.md`**: Codified 2-tier articulated lace-cutout skirts, `HairBack`→`LongBackHair` directional-lighting luminance compensation, sculpted low-cut loafer rules, clean stepped hats, and mandatory 300% 4-part zoom self-audits.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
