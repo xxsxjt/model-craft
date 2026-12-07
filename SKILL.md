@@ -1,7 +1,7 @@
 ---
 name: model-craft
-description: "Universal cross-engine 3D modeling, rigging, texturing, animation, auditing, and packaging Agent Skill covering Blender / Godot / Unity / Unreal / Three.js (glTF 2.0, GLB, OBJ), Minecraft 3D Blocks / Items / Entities / Bosses / VFX, and Minecraft Yes Steve Model (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2). Includes stdlib-only glTF/GLB/OBJ and Minecraft 3D JSON auditors, a clean-room AGPLv3 YSM anime base-rig generator, 12-module animation scaffolder, orthographic 3-view renderer, and WebGL shader previewer."
-license: GNU AGPLv3 (see LICENSE)
+description: "Universal cross-engine 3D modeling, rigging, texturing, animation, auditing, and packaging Agent Skill covering Blender / Godot / Unity / Unreal / Three.js (glTF 2.0, GLB, OBJ), Minecraft 3D Blocks / Items / Entities / Bosses / VFX, and Minecraft Yes Steve Model (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2). Includes official CC0 YSM 2.6.5 female & male base templates (full 14-module animations), stdlib-only glTF/GLB/OBJ and Minecraft 3D JSON auditors, YSM auditor/scaffolder, orthographic 3-view renderer, and WebGL shader previewer."
+license: GNU AGPLv3 (see LICENSE; bundled templates/ are CC0 Public Domain — see NOTICE.md)
 ---
 # Model Craft
 
@@ -9,7 +9,7 @@ A universal, script-backed **3D modeling and asset-engineering Agent Skill** cov
 
 1. **Universal 3D & Cross-Engine Assets** — Blender, Godot 4, Unity, Unreal Engine, Three.js / WebGL (`.gltf`, `.glb`, `.obj`)
 2. **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** — Java/Blockbench `.json`, `.bbmodel`, `ModelPart` entity rigs, 16×16 JAPPA pixel discipline, feathered VFX & particles
-3. **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)** — Anime character rigging, 12-module animation scaffolding, dangling-controller & mirror-shadow auditing, 3-view rendering, and WebGL shader previewing across **MC 1.20.1, 1.21.1, and 26.1.2**
+3. **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)** — Official **CC0 Public Domain** female & male YSM base templates (with full 14-module official animations), dangling-controller & mirror-shadow auditing, 3-view rendering, and WebGL shader previewing across **MC 1.20.1, 1.21.1, and 26.1.2**
 
 > All script, template, and reference paths below are relative to this skill's directory.
 
@@ -17,17 +17,19 @@ A universal, script-backed **3D modeling and asset-engineering Agent Skill** cov
 
 Pick the workflow matching the user's target format or engine:
 
-| Domain / Format | Reference Docs | CLI Entrypoint |
+| Domain / Format | Reference Docs | Entrypoint / Template |
 | --- | --- | --- |
 | **Universal 3D Principles** (coords, UVs, pivots, cloth physics, texel density, alpha discipline) | `references/universal-3d-principles.md` | — |
 | **glTF 2.0 / GLB / OBJ** (Blender → Godot / Unity / Unreal / Three.js) | `references/universal-gltf-and-engines.md` | `python3 scripts/audit_mesh.py <model.obj\|.gltf\|.glb>` |
 | **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** | `references/mc-entities-blocks-vfx.md`, `references/blockbench-pixel-art.md` | `python3 scripts/audit_mc_json.py <model.json\|dir>` |
-| **YSM New Anime Character** (clean-room AGPLv3 rig + 12 anim modules + 256×256 texture) | `references/ysm-architecture.md`, `references/animations-and-mods.md` | `python3 scripts/generate_base_rig.py <out_dir> --name "<Name>" --with-all-animations` |
+| **YSM New Anime Character (Recommended)** | `references/ysm-architecture.md`, `references/animations-and-mods.md` | Copy **`templates/ysm-cc0-default/`** (female, YSM 2.6.5 `spec: 2`, CC0, 14 official anim modules) or **`templates/ysm-cc0-default-boy/`** (male, CC0) and customize geometry & textures |
 | **YSM Audit / Fix / Scaffold / Render / Pack** | `references/troubleshooting.md` | `scripts/audit_ysm.py`, `scripts/scaffold_animations.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py` |
 
 ## Universal Core Workflow (All 3D Domains)
 
-1. **Audit First & Lock Protected Parts**: Before modifying any existing model, run the domain auditor (`audit_mesh.py`, `audit_mc_json.py`, or `audit_ysm.py`), define a **Protected List** of already-good bones/meshes/UV islands as read-only, and never overwrite previous versions (use incremental versions `v2`, `v3`, etc.).
+1. **Start from Authoritative Proportions & Audit First**:
+   - For new YSM anime characters, **always start from `templates/ysm-cc0-default/` (female) or `templates/ysm-cc0-default-boy/` (male)** (~42-unit anime scale + real hand-crafted official animations) rather than hand-coding a boxy 32-unit Steve rig from scratch.
+   - Before modifying any existing model, run the domain auditor (`audit_mesh.py`, `audit_mc_json.py`, or `audit_ysm.py`), define a **Protected List** of already-good bones/meshes/UV islands as read-only, and never overwrite previous versions (use incremental versions `v2`, `v3`, etc.).
 2. **Coordinate & Handedness Verification**: Verify Y-Up vs Z-Up, forward axis (`-Z` vs `+Z`), and UV origin (Top-Down in glTF/Bedrock vs Bottom-Up in OBJ/OpenGL) before writing geometry or transforms (`references/universal-3d-principles.md`).
 3. **Never Leave Negative Scale / Mirrored Normals**:
    - In Blender/glTF: apply scale (`Ctrl+A -> Scale`) so no node exports with negative scale.
@@ -44,22 +46,20 @@ Pick the workflow matching the user's target format or engine:
 ## YSM Quick Command Reference
 
 ```bash
-# 1. Generate a clean-room AGPLv3 anime YSM 2.6.5 base rig + all 12 animation modules
-python3 scripts/generate_base_rig.py out_pack --name "MyCharacter" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
+# 1. Start a new YSM character from the official CC0 female or male template
+cp -r templates/ysm-cc0-default ./my_character_v1
+# (or cp -r templates/ysm-cc0-default-boy ./my_character_v1)
 
-# 2. Scaffold all 12 official YSM 2.6.5 animation modules, controllers & i18n
-python3 scripts/scaffold_animations.py out_pack --all
+# 2. Audit & auto-fix (orphans, mirror:true black shadows, dangling controller refs, 2.6.5 slot keys)
+python3 scripts/audit_ysm.py ./my_character_v1 --fix
 
-# 3. Audit & auto-fix (orphans, mirror:true black shadows, dangling controller refs, 2.6.5 slot keys)
-python3 scripts/audit_ysm.py out_pack --fix
+# 3. Render exact Bedrock 0/90/180 deg 3-view + audit crops
+python3 scripts/render_3view.py ./my_character_v1/models/main.json ./my_character_v1/textures/default.png ./my_char_3view.png --audit-crops ./crops
 
-# 4. Render exact Bedrock 0/90/180 deg 3-view + audit crops
-python3 scripts/render_3view.py out_pack/models/main.json out_pack/textures/default.png out_3view.png --audit-crops crops/
-
-# 5. Validate and pack without overwriting prior versions
-python3 scripts/pack_ysm.py out_pack MyCharacter_v1.zip --auto-fix
+# 4. Validate and pack without overwriting prior versions
+python3 scripts/pack_ysm.py ./my_character_v1 ./MyCharacter_v1.zip --auto-fix
 ```
 
 ## Asset Provenance Policy
 
-Never copy, bundle, or reuse third-party commercial or closed-source geometry, textures, or animations. See `NOTICE.md`.
+Never copy, bundle, or reuse proprietary, commercial, or closed-source third-party geometry, textures, or animations. Bundled templates in `templates/` are strictly verified **CC0 Public Domain**; see `NOTICE.md`.

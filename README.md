@@ -46,6 +46,9 @@ model-craft/
 │   ├── audit_ysm.py                     # [YSM] YSM pack auditor & auto-fixer
 │   ├── render_3view.py                  # [YSM] Exact Bedrock 0°/90°/180° orthographic renderer
 │   └── pack_ysm.py                      # [YSM] Non-overwriting validator & packager
+├── templates/
+│   ├── ysm-cc0-default/                 # Official CC0 YSM 2.6.5 female base (172 cubes, 14 official anim modules)
+│   └── ysm-cc0-default-boy/             # Official CC0 YSM male base
 ├── assets/                              # Clean-room YSM spec:2, controller & i18n JSON templates
 ├── viewer/
 │   └── index.html                       # Standalone WebGL YSM 3D & Minecraft shader previewer

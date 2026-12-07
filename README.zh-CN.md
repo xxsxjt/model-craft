@@ -46,6 +46,9 @@ model-craft/
 │   ├── audit_ysm.py                     # [YSM] YSM 工程审计与自动修复工具
 │   ├── render_3view.py                  # [YSM] 严格 Bedrock 0°/90°/180° 正交三视图渲染器
 │   └── pack_ysm.py                      # [YSM] 校验与防覆盖打包脚本
+├── templates/
+│   ├── ysm-cc0-default/                 # 官方 CC0 YSM 2.6.5 女版默认样板（172 块体 + 全套 14 份官方手K动画）
+│   └── ysm-cc0-default-boy/             # 官方 CC0 YSM 男版默认样板
 ├── assets/                              # 净室原创 YSM spec:2、控制器与多语言 JSON 模板
 ├── viewer/
 │   └── index.html                       # 独立 WebGL YSM 3D 与 MC 光影预览器
