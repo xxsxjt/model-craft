@@ -104,11 +104,14 @@ pip install pillow numpy
 # Generate a clean-room AGPLv3 anime YSM starter pack + all 12 animation modules (135 animations)
 python3 scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
 
-# Audit & auto-fix (orphans, Per-Face mirror:true black shadows, dangling controller refs, 2.6.5 slot keys)
+# Audit & auto-fix (orphans, Per-Face mirror:true black shadows, animation bone/controller refs, 2.6.5 slot keys)
 python3 scripts/audit_ysm.py ./my_pack --fix
 
 # Render exact Bedrock 0°/90°/180° orthographic 3-view + audit crops
 python3 scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
+
+# For existing designs, compare all reference views and sample action / first-person poses
+# See references/ysm-three-view-review.md (front view has priority when views conflict)
 
 # Validate and pack safely without overwriting existing zips
 python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip --auto-fix

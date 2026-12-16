@@ -138,6 +138,79 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertIn("Orphan bones", res.stdout)
             self.assertIn("Dangling controller animation reference", res.stdout)
 
+    def test_audit_detects_animation_track_on_missing_bone(self):
+        with tempfile.TemporaryDirectory() as td:
+            make_synthetic_pack(td)
+            main_model_path = os.path.join(td, "models", "main.json")
+            with open(main_model_path, "r", encoding="utf-8") as f:
+                main_model = json.load(f)
+            main_model["minecraft:geometry"][0]["bones"].append(
+                {"name": "MainOnlyBone", "pivot": [0, 0, 0]}
+            )
+            with open(main_model_path, "w", encoding="utf-8") as f:
+                json.dump(main_model, f)
+
+            os.makedirs(os.path.join(td, "animations"), exist_ok=True)
+            anim_path = os.path.join(td, "animations", "main.animation.json")
+            with open(anim_path, "w", encoding="utf-8") as f:
+                json.dump({
+                    "format_version": "1.8.0",
+                    "animations": {
+                        "animation.synthetic.walk": {
+                            "animation_length": 1.0,
+                            "bones": {
+                                "MissingLeg": {"rotation": [0, 0, 0]},
+                                "MainOnlyBone": {"rotation": [0, 0, 0]},
+                            },
+                        }
+                    },
+                }, f)
+            arm_model_path = os.path.join(td, "models", "arm.json")
+            arm_model = json.loads(json.dumps(main_model))
+            arm_model["minecraft:geometry"][0]["bones"] = [
+                bone for bone in arm_model["minecraft:geometry"][0]["bones"]
+                if bone["name"] != "MainOnlyBone"
+            ]
+            with open(arm_model_path, "w", encoding="utf-8") as f:
+                json.dump(arm_model, f)
+            fp_anim_path = os.path.join(td, "animations", "fp.arm.animation.json")
+            with open(fp_anim_path, "w", encoding="utf-8") as f:
+                json.dump({
+                    "format_version": "1.8.0",
+                    "animations": {
+                        "animation.synthetic.fp_idle": {
+                            "animation_length": 1.0,
+                            "bones": {
+                                "MissingSleeve": {"rotation": [0, 0, 0]},
+                                "MainOnlyBone": {"rotation": [0, 0, 0]},
+                            },
+                        }
+                    },
+                }, f)
+            ysm_path = os.path.join(td, "ysm.json")
+            with open(ysm_path, "r", encoding="utf-8") as f:
+                ysm = json.load(f)
+            ysm["files"]["player"]["model"]["arm"] = "models/arm.json"
+            ysm["files"]["player"]["animation"] = {
+                "main": "animations/main.animation.json",
+                "fp_arm": "animations/fp.arm.animation.json",
+            }
+            with open(ysm_path, "w", encoding="utf-8") as f:
+                json.dump(ysm, f)
+
+            res = subprocess.run(
+                [sys.executable, os.path.join(SCRIPTS_DIR, "audit_ysm.py"), td],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("Animation track references unknown bone", res.stdout)
+            self.assertIn("animation.synthetic.walk", res.stdout)
+            self.assertIn("animation.synthetic.fp_idle", res.stdout)
+            self.assertIn("MissingSleeve", res.stdout)
+            self.assertIn("fp_arm.animation.synthetic.fp_idle -> `MainOnlyBone`", res.stdout)
+            self.assertNotIn("main.animation.synthetic.walk -> `MainOnlyBone`", res.stdout)
+
     def test_generate_base_rig_with_all_animations_and_pack(self):
         with tempfile.TemporaryDirectory() as td:
             pack_dir = os.path.join(td, "anime_pack")

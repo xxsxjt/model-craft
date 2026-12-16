@@ -23,7 +23,8 @@ Pick the workflow matching the user's target format or engine:
 | **glTF 2.0 / GLB / OBJ** (Blender → Godot / Unity / Unreal / Three.js) | `references/universal-gltf-and-engines.md` | `python3 scripts/audit_mesh.py <model.obj\|.gltf\|.glb>` |
 | **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** | `references/mc-entities-blocks-vfx.md`, `references/blockbench-pixel-art.md` | `python3 scripts/audit_mc_json.py <model.json\|dir>` |
 | **YSM New Anime Character (Recommended)** | `references/ysm-architecture.md`, `references/animations-and-mods.md` | Copy **`templates/ysm-cc0-default/`** (female, YSM 2.6.5 `spec: 2`, CC0, 14 official anim modules) or **`templates/ysm-cc0-default-boy/`** (male, CC0) and customize geometry & textures |
-| **YSM Audit / Fix / Scaffold / Render / Pack** | `references/troubleshooting.md` | `scripts/audit_ysm.py`, `scripts/scaffold_animations.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py` |
+| **YSM Existing Character / Three-View Refinement** | `references/ysm-three-view-review.md`, `references/troubleshooting.md` | Freeze a versioned copy, inspect front/side/back with front priority, preserve a protected list, rank likeness using one view-weighted rubric, then sample animation and first-person channels |
+| **YSM Audit / Fix / Scaffold / Render / Pack** | `references/ysm-architecture.md`, `references/animations-and-mods.md`, `references/ysm-three-view-review.md` | `scripts/audit_ysm.py`, `scripts/scaffold_animations.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py` |
 
 ## Universal Core Workflow (All 3D Domains)
 
@@ -41,7 +42,7 @@ Pick the workflow matching the user's target format or engine:
 5. **Crisp Alpha vs Feathered VFX**:
    - Solid silhouettes (hair tips, cloth hems, foliage) use strict binary cutout (`alpha = 0` or `255`) to avoid z-sorting/alpha-halos and preserve opaque rendering speed.
    - Energy beams, slash arcs, and spell auras use soft `alpha -> 0` feathered edges so planes never read as hard cardboard quads.
-6. **Automated Audit + Visual Self-Inspection**: Always pass the matching CLI auditor with zero errors and visually inspect standalone orthographic views (or `viewer/index.html` for YSM) before delivering.
+6. **Automated Audit + Visual Self-Inspection**: Always pass the matching CLI auditor with zero errors and visually inspect standalone orthographic views (or `viewer/index.html` for YSM) before delivering. For existing YSM characters, compare all three reference views and sampled action/first-person poses using `references/ysm-three-view-review.md`.
 
 ## YSM Quick Command Reference
 
@@ -50,13 +51,16 @@ Pick the workflow matching the user's target format or engine:
 cp -r templates/ysm-cc0-default ./my_character_v1
 # (or cp -r templates/ysm-cc0-default-boy ./my_character_v1)
 
-# 2. Audit & auto-fix (orphans, mirror:true black shadows, dangling controller refs, 2.6.5 slot keys)
+# 2. Audit & auto-fix (orphans, mirror:true black shadows, animation bone/controller refs, 2.6.5 slot keys)
 python3 scripts/audit_ysm.py ./my_character_v1 --fix
 
-# 3. Render exact Bedrock 0/90/180 deg 3-view + audit crops
+# 3. For an existing character, freeze a new version, compare all reference views, and record a protected list.
+#    See references/ysm-three-view-review.md; front view resolves conflicting design details.
+
+# 4. Render exact Bedrock 0/90/180 deg 3-view + audit crops
 python3 scripts/render_3view.py ./my_character_v1/models/main.json ./my_character_v1/textures/default.png ./my_char_3view.png --audit-crops ./crops
 
-# 4. Validate and pack without overwriting prior versions
+# 5. Validate sampled animation/first-person poses and pack without overwriting prior versions
 python3 scripts/pack_ysm.py ./my_character_v1 ./MyCharacter_v1.zip --auto-fix
 ```
 

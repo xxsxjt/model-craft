@@ -104,11 +104,14 @@ pip install pillow numpy
 # 生成净室原创 AGPLv3 二次元 YSM 2.6.5 基础骨架 + 全部 12 大动画模块（共 135 条动画）
 python3 scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
 
-# 审计并自动修复（孤立骨骼、Per-Face mirror:true 黑影、控制器悬空引用、2.6.5 规范槽位键）
+# 审计并自动修复（孤立骨骼、Per-Face mirror:true 黑影、动画骨骼/控制器引用、2.6.5 规范槽位键）
 python3 scripts/audit_ysm.py ./my_pack --fix
 
 # 渲染严格 Bedrock 0°/90°/180° 正交三视图与局部放大审计图
 python3 scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
+
+# 修改既有角色时，按指南对照正/侧/背并抽查动作与第一人称姿势（冲突时正面优先）
+# 见 references/ysm-three-view-review.md
 
 # 全量校验并防覆盖打包
 python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip --auto-fix

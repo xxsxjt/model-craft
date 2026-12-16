@@ -84,6 +84,7 @@ def audit_pack(path, auto_fix=False):
     spec_ver = ysm.get("spec", "legacy")
     files_sec = ysm.get("files", {})
     player_sec = files_sec.get("player", {})
+    missing_refs = []
 
     # 2. Locate main model
     main_rel = player_sec.get("model", {}).get("main", "models/main.json")
@@ -99,6 +100,19 @@ def audit_pack(path, auto_fix=False):
     uv_h = desc.get("texture_height", 256)
     bones = geo["bones"]
     bmap = {b["name"]: b for b in bones}
+    arm_bmap = {}
+    arm_rel = player_sec.get("model", {}).get("arm")
+    if arm_rel:
+        arm_raw = read_bytes(arm_rel)
+        if not arm_raw:
+            missing_refs.append(f"model.arm -> {arm_rel}")
+        else:
+            try:
+                arm_model = json.loads(arm_raw.decode("utf-8"))
+                arm_geo = arm_model["minecraft:geometry"][0]
+                arm_bmap = {b["name"]: b for b in arm_geo.get("bones", [])}
+            except Exception as ex:
+                issues.append(f"Invalid arm model JSON in {arm_rel}: {ex}")
 
     # Check orphan bones
     orphans = [b["name"] for b in bones if b.get("parent") and b["parent"] not in bmap]
@@ -154,8 +168,8 @@ def audit_pack(path, auto_fix=False):
 
     # 3. Check registered animations, controllers, dangling controller refs, projectiles, vehicles & mod locators
     anim_map = player_sec.get("animation", {})
-    missing_refs = []
     defined_anim_names = set()
+    missing_animation_bones = []
     for slot, rel in anim_map.items():
         if isinstance(rel, str):
             if rel not in file_set:
@@ -165,9 +179,29 @@ def audit_pack(path, auto_fix=False):
                 if araw:
                     try:
                         adata = json.loads(araw.decode("utf-8"), strict=False)
-                        defined_anim_names.update(adata.get("animations", {}).keys())
+                        animations = adata.get("animations", {})
+                        if isinstance(animations, dict):
+                            defined_anim_names.update(animations.keys())
+                            target_bones = arm_bmap if slot == "fp_arm" and arm_bmap else bmap
+                            for anim_name, anim in animations.items():
+                                if not isinstance(anim, dict):
+                                    continue
+                                tracks = anim.get("bones", {})
+                                if not isinstance(tracks, dict):
+                                    continue
+                                for bone_name in tracks:
+                                    if bone_name not in target_bones:
+                                        missing_animation_bones.append(
+                                            f"{slot}.{anim_name} -> `{bone_name}`"
+                                        )
                     except Exception as ex:
                         issues.append(f"Invalid JSON in {rel}: {ex}")
+
+    if missing_animation_bones:
+        issues.append(
+            f"Animation track references unknown bone(s) ({len(missing_animation_bones)}): "
+            f"{missing_animation_bones[:12]}"
+        )
 
     # Warn on legacy short slot keys in YSM 2.6.5+
     if "iss" in anim_map and "irons_spell_books" not in anim_map:

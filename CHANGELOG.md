@@ -4,6 +4,13 @@ All notable changes to `model-craft` (formerly `ysm-model-craft`) are documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-15
+
+### Added
+- **YSM Three-View Refinement & Animation Review**: Added a repeatable existing-character workflow for front-priority reference reconciliation, protected lists, comparable orthographic renders, version-likeness scoring, animation/first-person sampling, and honest offline-vs-game verification records.
+- **Animation Bone-Track Audit**: `scripts/audit_ysm.py` now flags animation tracks targeting bones absent from the applicable main or first-person arm model.
+- Added a synthetic regression test for a dangling animation bone track.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
