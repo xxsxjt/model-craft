@@ -9,7 +9,7 @@
 
 A universal, open-source **3D Modeling & Asset-Craft Agent Skill** and CLI engineering toolkit — covering **general 3D pipelines (Blender, Godot 4, Unity, Unreal Engine, Three.js / glTF 2.0 / GLB / OBJ)**, **Minecraft 3D Blocks / Items / Entities / Bosses / VFX**, and **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)**.
 
-> Formerly `xxsxjt/ysm-model-craft`. All original YSM scripts, templates, references, and the WebGL previewer remain 100% backward-compatible in place.
+**Make an asset:** [SKILL.md](SKILL.md) · **Update this repo:** [AGENTS.md](AGENTS.md) · **Verify an export:** [delivery checklist](references/delivery.md)
 
 ---
 
@@ -17,7 +17,7 @@ A universal, open-source **3D Modeling & Asset-Craft Agent Skill** and CLI engin
 
 AI coding agents and technical artists hit the exact same failure modes across every 3D engine: inverted normals from negative node scales or Per-Face `mirror: true`, stretched UVs on thin faces (`uv_aspect_squash`), flattened pivot hierarchies that break animations, floating bases (`min_y != 0`), single-texture prop blobs, dangling animation controller references, and hard cardboard-edge VFX.
 
-`model-craft` packages **cross-engine 3D engineering rules**, **zero-dependency CLI auditors**, **clean-room procedural rig/animation generators**, and an **interactive WebGL previewer** into a single reusable Agent Skill (`SKILL.md`).
+Use the standard-library mesh, Minecraft JSON and delivery tools independently. YSM tools require Pillow and NumPy. The WebGL preview is optional.
 
 ---
 
@@ -25,11 +25,13 @@ AI coding agents and technical artists hit the exact same failure modes across e
 
 ```text
 model-craft/
-├── SKILL.md                             # Universal Agent Skill router
+├── AGENTS.md / SKILL.md                # Maintaining the repo / producing assets
 ├── README.md / README.zh-CN.md          # Bilingual documentation
 ├── LICENSE / NOTICE.md / CHANGELOG.md   # GNU AGPLv3 + clean-room provenance
 ├── CONTRIBUTING.md / SECURITY.md        # Contribution & security policies
 ├── references/
+│   ├── delivery.md                     # Export orientation, receipts and evidence levels
+│   ├── ysm-three-view-review.md        # Character refinement and pose review
 │   ├── universal-3d-principles.md       # Engine-agnostic coords, UVs, pivots, cloth, alpha
 │   ├── universal-gltf-and-engines.md    # glTF 2.0 / GLB / OBJ + Blender/Godot/Unity/Three.js
 │   ├── mc-entities-blocks-vfx.md        # MC 3D JSON blocks/items, Bosses, ModelPart, VFX, GUI
@@ -38,6 +40,7 @@ model-craft/
 │   ├── animations-and-mods.md           # 12 YSM mod animation modules & Molang physics
 │   └── troubleshooting.md               # Root-cause fixes for rendering & rigging bugs
 ├── scripts/
+│   ├── delivery.py                      # [All formats] SHA-256 record and verify
 │   ├── audit_mesh.py                    # [Universal] .obj / .gltf / .glb auditor (stdlib only)
 │   ├── audit_mc_json.py                 # [Minecraft] 3D block/item JSON auditor (stdlib only)
 │   ├── generate_base_rig.py             # [YSM] Clean-room AGPLv3 anime base-rig generator
@@ -53,6 +56,8 @@ model-craft/
 ├── viewer/
 │   └── index.html                       # Standalone WebGL YSM 3D & Minecraft shader previewer
 └── tests/
+    ├── test_repository.py               # Routing, local links and CLI parity
+    ├── test_delivery.py                 # Receipt, ZIP and failure-path checks
     ├── test_universal_auditors.py       # Unit tests for audit_mesh.py & audit_mc_json.py
     └── test_ysm_toolkit.py              # End-to-end tests for YSM rig/scaffold/audit/pack
 ```
@@ -83,43 +88,39 @@ Checks:
 ### 2. Audit Minecraft 3D Block & Item JSON Models (Zero Dependencies)
 
 ```bash
-python3 scripts/audit_mc_json.py path/to/assets/<modid>/models/block/
+python3 scripts/audit_mc_json.py path/to/assets/example/models/block/
 python3 scripts/audit_mc_json.py path/to/furnace.json
 ```
 
-Detects:
+Errors block the check. UV distortion, single-texture use and non-standard rotations are warnings for review, not proof of a visual defect:
 - `uv_aspect_squash` (>2.2× UV distortion from slapping `[0, 0, 16, 16]` onto thin faces)
 - `multi_part_single_texture` (complex 4+ element props sharing a single texture)
 - Unresolved `#texture` aliases
-- Invalid Java rotation angles (outside `{-45, -22.5, 0, 22.5, 45}`) and out-of-bounds coordinates (`[-16, 32]`)
+- Rotations outside the classic angle set and element coordinates outside `[-16, 32]`
 
 ### 3. Build, Audit, Render & Pack YSM 2.3 – 2.6.5 Character Models
 
-Supports **Minecraft 1.20.1, 1.21.1, and 26.1.2 (Forge / Fabric / NeoForge)**:
+Choose the base to suit the brief. Work on a versioned copy of an existing rig, build an original rig, or use this generated example in **unused paths**. Run from the repo root in a virtual environment. Use `python` or `python3` consistently for the same interpreter.
+
+The bundled female example has animation tracks not resolved by the current auditor. The male example is a legacy layout without `ysm.json`. Neither is a drop-in acceptance fixture; see [NOTICE.md](NOTICE.md).
 
 ```bash
-# Optional deps for YSM 3-view rendering & procedural texture painting
-pip install pillow numpy
-
-# Generate a clean-room AGPLv3 anime YSM starter pack + all 12 animation modules (135 animations)
+python3 -m pip install -r requirements.txt
 python3 scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
-
-# Audit & auto-fix (orphans, Per-Face mirror:true black shadows, animation bone/controller refs, 2.6.5 slot keys)
-python3 scripts/audit_ysm.py ./my_pack --fix
-
-# Render exact Bedrock 0°/90°/180° orthographic 3-view + audit crops
+# Fix only the working copy if needed, then repeat the audit before rendering.
+python3 scripts/audit_ysm.py ./my_pack
 python3 scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
-
-# For existing designs, compare all reference views and sample action / first-person poses
-# See references/ysm-three-view-review.md (front view has priority when views conflict)
-
-# Validate and pack safely without overwriting existing zips
-python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip --auto-fix
+# Review the views and sampled motion. Do not auto-fix the reviewed inputs while packing.
+python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip
+python3 scripts/delivery.py record ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
+python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
 ```
+
+See [three-view review](references/ysm-three-view-review.md) for pose sampling. Keep ZIPs and receipts outside the runtime tree. Re-render and create a new receipt after changes. Offline checks do not confirm Minecraft, loader or YSM compatibility.
 
 ### 4. Interactive WebGL Shader Previewer (`viewer/index.html`)
 
-Open `viewer/index.html` locally in any modern browser to load a YSM `.zip` or `main.json` + `.png` with native Bedrock coordinates, 1:1 auto-fit framing, 6 Minecraft shader presets (Vanilla, BSL, Complementary, Sildur's, SEUS, Midnight), Per-Face `mirror: true` black-shadow simulation, `ysmGlow` emissive bloom, and bone toggles.
+The optional [browser viewer](viewer/index.html) loads JavaScript from CDNs. Preview a YSM ZIP or a model and texture locally. This is a visual aid, not an engine or client test.
 
 ---
 
@@ -132,7 +133,7 @@ Point your AI coding agent (Claude Code, Codex, Gemini CLI, Cursor, etc.) at thi
 ## Running Tests
 
 ```bash
-python3 -m py_compile scripts/*.py tests/*.py
+python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -v
 ```
 
@@ -140,4 +141,4 @@ python3 -m unittest discover -s tests -v
 
 ## License & Provenance
 
-Released under the **GNU Affero General Public License v3.0 (GNU AGPLv3)** — see [LICENSE](./LICENSE) and [NOTICE.md](./NOTICE.md). Every script, reference guide, and template in this repository is 100% original clean-room work with zero third-party model or texture assets bundled.
+Project code and documentation: [GNU AGPLv3](LICENSE). The bundled reference templates have separate provenance and attribution in [NOTICE.md](NOTICE.md).

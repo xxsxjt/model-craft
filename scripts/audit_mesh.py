@@ -30,12 +30,13 @@ def audit_obj(path):
     degen = 0
     missing_uv = 0
     missing_norm = 0
+    invalid_indices = 0
     oob_uv = 0
     materials = set()
 
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
         for raw in f:
-            line = raw.strip()
+            line = raw.partition("#")[0].strip()
             if not line or line.startswith("#"):
                 continue
             parts = line.split()
@@ -56,6 +57,9 @@ def audit_obj(path):
                 idx_list = []
                 for tok in parts[1:]:
                     segs = tok.split("/")
+                    for field, count in zip(segs, (len(verts), len(uvs), len(normals))):
+                        if field and (int(field) == 0 or abs(int(field)) > count):
+                            invalid_indices += 1
                     vi = int(segs[0])
                     vi = vi - 1 if vi > 0 else len(verts) + vi
                     idx_list.append(vi)
@@ -80,6 +84,8 @@ def audit_obj(path):
 
     if not verts or faces == 0:
         issues.append("Empty mesh: zero vertices or zero faces.")
+    if invalid_indices:
+        issues.append(f"Invalid OBJ vertex, UV or normal indices: {invalid_indices}.")
     if degen > 0:
         warnings.append(f"Found {degen} degenerate (zero-area) triangles.")
     if missing_uv > 0 and not uvs:
@@ -113,7 +119,7 @@ def audit_obj(path):
 
 
 def load_gltf_json(path):
-    if path.lower().endswith(".glb"):
+    if os.fspath(path).lower().endswith(".glb"):
         with open(path, "rb") as f:
             header = f.read(12)
             if len(header) < 12:
@@ -185,6 +191,8 @@ def audit_gltf(path):
                 no_norm += 1
             if "TEXCOORD_0" not in attrs:
                 no_uv += 1
+    if meshes and not prim_cnt:
+        issues.append("glTF contains no mesh primitives.")
     if no_norm > 0:
         warnings.append(f"{no_norm}/{prim_cnt} primitives missing NORMAL attribute.")
     if no_uv > 0:
@@ -208,13 +216,15 @@ def main():
     ap.add_argument("path", help="Path to .obj, .gltf, or .glb file")
     args = ap.parse_args()
     ext = os.path.splitext(args.path)[1].lower()
-    if ext == ".obj":
-        issues, _ = audit_obj(args.path)
-    elif ext in (".gltf", ".glb"):
-        issues, _ = audit_gltf(args.path)
-    else:
-        print(f"[ERROR] Unsupported mesh extension `{ext}`. Expected .obj, .gltf, or .glb.", file=sys.stderr)
-        sys.exit(1)
+    try:
+        if ext == ".obj":
+            issues, _ = audit_obj(args.path)
+        elif ext in (".gltf", ".glb"):
+            issues, _ = audit_gltf(args.path)
+        else:
+            sys.exit(f"[ERROR] Unsupported mesh extension `{ext}`. Expected .obj, .gltf, or .glb.")
+    except (OSError, ValueError, TypeError, AttributeError, struct.error) as exc:
+        sys.exit(f"[ERROR] Invalid mesh: {exc}")
     sys.exit(1 if issues else 0)
 
 

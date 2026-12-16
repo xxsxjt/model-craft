@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic unit tests for ysm-model-craft CLI tools and JSON templates."""
+"""Synthetic unit tests for model-craft CLI tools and JSON templates."""
 
 import json
 import os
@@ -125,9 +125,11 @@ class TestYsmToolkit(unittest.TestCase):
                     },
                 }, f)
             ysm_p = os.path.join(td, "ysm.json")
-            ysm = json.load(open(ysm_p, encoding="utf-8"))
+            with open(ysm_p, encoding="utf-8") as stream:
+                ysm = json.load(stream)
             ysm["files"]["player"]["animation_controllers"] = ["controller/bad.json"]
-            json.dump(ysm, open(ysm_p, "w", encoding="utf-8"))
+            with open(ysm_p, "w", encoding="utf-8") as stream:
+                json.dump(ysm, stream)
 
             res = subprocess.run(
                 [sys.executable, os.path.join(SCRIPTS_DIR, "audit_ysm.py"), td],
@@ -234,7 +236,8 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertEqual(res_gen.returncode, 0, res_gen.stderr)
 
             # Verify canonical YSM 2.6.5 slot keys and zero audit errors
-            ysm = json.load(open(os.path.join(pack_dir, "ysm.json"), encoding="utf-8"))
+            with open(os.path.join(pack_dir, "ysm.json"), encoding="utf-8") as stream:
+                ysm = json.load(stream)
             slots = ysm["files"]["player"]["animation"]
             self.assertIn("irons_spell_books", slots)
             self.assertIn("immersive_melodies", slots)
@@ -263,7 +266,7 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertEqual(res_pack.returncode, 0, res_pack.stderr)
             self.assertTrue(os.path.exists(out_zip))
 
-            # Second pack without --overwrite must fail cleanly
+            # Second pack without --force must fail cleanly
             res_ow = subprocess.run(
                 [sys.executable, os.path.join(SCRIPTS_DIR, "pack_ysm.py"), pack_dir, out_zip],
                 capture_output=True,

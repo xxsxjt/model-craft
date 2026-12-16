@@ -1,6 +1,6 @@
 ---
 name: model-craft
-description: "Universal cross-engine 3D modeling, rigging, texturing, animation, auditing, and packaging Agent Skill covering Blender / Godot / Unity / Unreal / Three.js (glTF 2.0, GLB, OBJ), Minecraft 3D Blocks / Items / Entities / Bosses / VFX, and Minecraft Yes Steve Model (YSM 2.3 - 2.6.5 | MC 1.20.1 / 1.21.1 / 26.1.2). Includes official CC0 YSM 2.6.5 female & male base templates (full 14-module animations), stdlib-only glTF/GLB/OBJ and Minecraft 3D JSON auditors, YSM auditor/scaffolder, orthographic 3-view renderer, and WebGL shader previewer."
+description: "Create, refine, audit and package 3D assets for Blender, Godot, Unity, Unreal, Three.js, Minecraft and Yes Steve Model (YSM). Use for glTF/GLB/OBJ, Minecraft JSON, rigging, pixel textures, export orientation, animation review, orthographic views and SHA-256 delivery receipts."
 license: GNU AGPLv3 (see LICENSE; bundled templates/ are CC0 Public Domain — see NOTICE.md)
 ---
 # Model Craft
@@ -9,9 +9,10 @@ A universal, script-backed **3D modeling and asset-engineering Agent Skill** cov
 
 1. **Universal 3D & Cross-Engine Assets** — Blender, Godot 4, Unity, Unreal Engine, Three.js / WebGL (`.gltf`, `.glb`, `.obj`)
 2. **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** — Java/Blockbench `.json`, `.bbmodel`, `ModelPart` entity rigs, 16×16 JAPPA pixel discipline, feathered VFX & particles
-3. **Minecraft Yes Steve Model (YSM 2.3 – 2.6.5)** — Official **CC0 Public Domain** female & male YSM base templates (with full 14-module official animations), dangling-controller & mirror-shadow auditing, 3-view rendering, and WebGL shader previewing across **MC 1.20.1, 1.21.1, and 26.1.2**
+3. **Minecraft Yes Steve Model (YSM)** — Optional reference rigs, animation/controller audits, orthographic rendering and a WebGL preview. Verify the actual target version in the client before claiming compatibility.
 
 > All script, template, and reference paths below are relative to this skill's directory.
+> Updating the toolkit itself? Start with [AGENTS.md](AGENTS.md). Use [the delivery checklist](references/delivery.md) for every export.
 
 ## Domain Router
 
@@ -22,14 +23,16 @@ Pick the workflow matching the user's target format or engine:
 | **Universal 3D Principles** (coords, UVs, pivots, cloth physics, texel density, alpha discipline) | `references/universal-3d-principles.md` | — |
 | **glTF 2.0 / GLB / OBJ** (Blender → Godot / Unity / Unreal / Three.js) | `references/universal-gltf-and-engines.md` | `python3 scripts/audit_mesh.py <model.obj\|.gltf\|.glb>` |
 | **Minecraft 3D Blocks, Items, Entities, Bosses & VFX** | `references/mc-entities-blocks-vfx.md`, `references/blockbench-pixel-art.md` | `python3 scripts/audit_mc_json.py <model.json\|dir>` |
-| **YSM New Anime Character (Recommended)** | `references/ysm-architecture.md`, `references/animations-and-mods.md` | Copy **`templates/ysm-cc0-default/`** (female, YSM 2.6.5 `spec: 2`, CC0, 14 official anim modules) or **`templates/ysm-cc0-default-boy/`** (male, CC0) and customize geometry & textures |
+| **New YSM character** | `references/ysm-architecture.md`, `references/animations-and-mods.md` | Choose a suitable authorized rig, build an original one, or try `scripts/generate_base_rig.py`. Bundled examples are optional references, not acceptance baselines. |
 | **YSM Existing Character / Three-View Refinement** | `references/ysm-three-view-review.md`, `references/troubleshooting.md` | Freeze a versioned copy, inspect front/side/back with front priority, preserve a protected list, rank likeness using one view-weighted rubric, then sample animation and first-person channels |
 | **YSM Audit / Fix / Scaffold / Render / Pack** | `references/ysm-architecture.md`, `references/animations-and-mods.md`, `references/ysm-three-view-review.md` | `scripts/audit_ysm.py`, `scripts/scaffold_animations.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py` |
+| **YSM spell animation hooks** | `references/animations-and-mods.md` | `scripts/add_iss_hooks.py` on a working copy only |
+| **Any format: review and handoff** | `references/delivery.md` | `scripts/delivery.py` (record/verify); never substitute a file check for visual acceptance |
 
 ## Universal Core Workflow (All 3D Domains)
 
 1. **Start from Authoritative Proportions & Audit First**:
-   - For new YSM anime characters, **always start from `templates/ysm-cc0-default/` (female) or `templates/ysm-cc0-default-boy/` (male)** (~42-unit anime scale + real hand-crafted official animations) rather than hand-coding a boxy 32-unit Steve rig from scratch.
+   - Choose proportions, construction and animation coverage for the brief and runtime, not for a preset. Keep useful existing work. Compare trade-offs before replacing a rig. The optional `templates/ysm-cc0-default/` example has unresolved animation tracks under the current auditor; `templates/ysm-cc0-default-boy/` is a legacy layout without a spec:2 manifest. See [NOTICE.md](NOTICE.md) for provenance.
    - Before modifying any existing model, run the domain auditor (`audit_mesh.py`, `audit_mc_json.py`, or `audit_ysm.py`), define a **Protected List** of already-good bones/meshes/UV islands as read-only, and never overwrite previous versions (use incremental versions `v2`, `v3`, etc.).
 2. **Coordinate & Handedness Verification**: Verify Y-Up vs Z-Up, forward axis (`-Z` vs `+Z`), and UV origin (Top-Down in glTF/Bedrock vs Bottom-Up in OBJ/OpenGL) before writing geometry or transforms (`references/universal-3d-principles.md`).
 3. **Never Leave Negative Scale / Mirrored Normals**:
@@ -43,25 +46,31 @@ Pick the workflow matching the user's target format or engine:
    - Solid silhouettes (hair tips, cloth hems, foliage) use strict binary cutout (`alpha = 0` or `255`) to avoid z-sorting/alpha-halos and preserve opaque rendering speed.
    - Energy beams, slash arcs, and spell auras use soft `alpha -> 0` feathered edges so planes never read as hard cardboard quads.
 6. **Automated Audit + Visual Self-Inspection**: Always pass the matching CLI auditor with zero errors and visually inspect standalone orthographic views (or `viewer/index.html` for YSM) before delivering. For existing YSM characters, compare all three reference views and sampled action/first-person poses using `references/ysm-three-view-review.md`.
+   - For dials or ordered rings, define the viewing side, zero mark and direction. Inspect the exported geometry in a front orthographic view after axis conversion. For a standard clock, place XII at the top, I upper right and XI upper left; check all remaining marks, spacing and glyph orientation. Confirm depth and occlusion from oblique and rear views.
+   - Investigate UV stretch warnings on representative faces. Compare face dimensions, UV spans, sampled pixels and the final view before changing intentional solid-color strips or shared texture regions.
+7. **Bind evidence to the final export**: Finish fixes before rendering. Record SHA-256 for source references, editable files, exported geometry, textures, animations and each preview. After a change, repeat affected checks and renders, refresh the manifest and rebuild the package. Verify archive paths, required members, CRCs and member hashes against the manifest. Store the final ZIP hash outside the archive.
 
 ## YSM Quick Command Reference
 
 ```bash
-# 1. Start a new YSM character from the official CC0 female or male template
-cp -r templates/ysm-cc0-default ./my_character_v1
-# (or cp -r templates/ysm-cc0-default-boy ./my_character_v1)
+# 1. New example only: choose an unused directory. Skip generation for existing work.
+python3 scripts/generate_base_rig.py ./my_character_v1 --with-all-animations
 
-# 2. Audit & auto-fix (orphans, mirror:true black shadows, animation bone/controller refs, 2.6.5 slot keys)
-python3 scripts/audit_ysm.py ./my_character_v1 --fix
+# 2. For an existing character, work on a versioned copy. Record protected parts before edits.
+#    Compare all reference views (see references/ysm-three-view-review.md).
+python3 scripts/audit_ysm.py ./my_character_v1
 
-# 3. For an existing character, freeze a new version, compare all reference views, and record a protected list.
-#    See references/ysm-three-view-review.md; front view resolves conflicting design details.
+# 3. Review any fixes on the copy, then re-audit before rendering.
+#    If using audit_ysm.py --fix, run it before the final read-only audit and previews.
 
 # 4. Render exact Bedrock 0/90/180 deg 3-view + audit crops
 python3 scripts/render_3view.py ./my_character_v1/models/main.json ./my_character_v1/textures/default.png ./my_char_3view.png --audit-crops ./crops
 
-# 5. Validate sampled animation/first-person poses and pack without overwriting prior versions
-python3 scripts/pack_ysm.py ./my_character_v1 ./MyCharacter_v1.zip --auto-fix
+# 5. Check sampled action and first-person poses. Pack without mutating the reviewed input.
+python3 scripts/pack_ysm.py ./my_character_v1 ./MyCharacter_v1.zip
+#    Verify the ZIP against the manifest; keep previews and receipts outside the runtime pack.
+python3 scripts/delivery.py record ./my_character_v1 ./review.json --ysm --zip ./MyCharacter_v1.zip --evidence ./my_char_3view.png ./crops
+python3 scripts/delivery.py verify ./my_character_v1 ./review.json --ysm --zip ./MyCharacter_v1.zip --evidence ./my_char_3view.png ./crops
 ```
 
 ## Asset Provenance Policy

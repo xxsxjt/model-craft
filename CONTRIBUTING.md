@@ -1,23 +1,25 @@
 # Contributing
 
-Thank you for contributing to `ysm-model-craft`.
+Thank you for contributing to `model-craft`. Start with the [maintainer map](AGENTS.md). Use [SKILL.md](SKILL.md) for asset production.
 
 ## Clean-Room & Asset Policy
 
-- **No third-party model assets**: Never commit commercial, closed-source, or third-party character models, textures, audio files, or animation packs.
+- **No new third-party model assets**: The existing bundled examples are documented in [NOTICE.md](NOTICE.md); do not replace them or add private assets. Keep project-specific examples out of generic tools.
 - **No machine-specific paths or secrets**: Keep all scripts portable (relative paths or CLI arguments only) and never commit local paths, tokens, or credentials.
 - **Synthetic test fixtures only**: All automated tests under `tests/` must generate synthetic in-memory/temporary models and textures at runtime.
 
 ## Change Workflow
 
-1. Describe the exact YSM version feature, bug fix, or workflow improvement.
-2. Add or update a synthetic unit test in `tests/test_ysm_toolkit.py` that covers the change.
+1. Describe the target format, expected behavior, compatibility constraints and a minimal reproduction. Preserve existing CLI names and receipt semantics; document any migration before changing them.
+2. Add a focused synthetic test for the new behavior and a failure case. Register any new CLI or reference in `SKILL.md`. Keep examples runnable in a new directory without private services or assets.
 3. Verify locally before opening a pull request:
    ```bash
-   python3 -m py_compile scripts/*.py tests/*.py
-   python3 -m unittest discover -s tests -v
+   python -m pip install -r requirements.txt
+   python -m unittest discover -s tests -v
+   git diff --check
    ```
-4. Keep both `README.md` (English) and `README.zh-CN.md` (Simplified Chinese) synchronized for user-facing changes, and update `CHANGELOG.md`.
+4. Keep command sequences in both READMEs synchronized. Update the relevant reference and the Unreleased section of `CHANGELOG.md`. Do not duplicate complete guides in multiple entry points.
+5. Review the proposed diff. State what was tested, which warnings remain, which runtime checks were not run and how to revert. CI runs the same test suite on Linux and Windows; it cannot validate the viewer or a game client.
 
 ## Licensing
 

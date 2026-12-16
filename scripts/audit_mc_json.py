@@ -42,7 +42,7 @@ def audit_model_file(path):
         return issues, warnings
 
     used_tex = set()
-    squash_hits = 0
+    squash_hits = []
     bad_angles = 0
     oob_coords = 0
     missing_aliases = set()
@@ -72,12 +72,14 @@ def audit_model_file(path):
                 uw = abs(uv[2] - uv[0])
                 vh = abs(uv[3] - uv[1])
                 fw, fh = face_dims(fname, size)
+                if fdata.get("rotation", 0) in (90, 270):
+                    uw, vh = vh, uw
                 if fw > 0.25 and fh > 0.25 and uw > 0.1 and vh > 0.1:
                     geo_ratio = fw / fh
                     uv_ratio = uw / vh
                     distortion = max(geo_ratio / uv_ratio, uv_ratio / geo_ratio)
                     if distortion > 2.2:
-                        squash_hits += 1
+                        squash_hits.append(f"elements[{idx}].{fname} face={fw:g}x{fh:g} uv={uw:g}x{vh:g}")
 
     if missing_aliases:
         issues.append(f"Unresolved #texture aliases: {sorted(missing_aliases)}")
@@ -85,11 +87,12 @@ def audit_model_file(path):
         issues.append(f"{oob_coords} element(s) exceed Minecraft [-16, 32] coordinate bounds.")
     if bad_angles > 0:
         warnings.append(f"{bad_angles} element(s) use non-standard Java rotation angles (not in +/-45, +/-22.5, 0).")
-    if squash_hits > 0:
-        warnings.append(f"[uv_aspect_squash] {squash_hits} face(s) have >2.2x UV aspect distortion (avoid [0,0,16,16] on thin faces).")
+    if squash_hits:
+        warnings.append(f"[uv_aspect_squash] {len(squash_hits)} face(s) have >2.2x UV aspect distortion. "
+                        f"Review sampled pixels before editing: {'; '.join(squash_hits[:3])}")
 
     real_textures = {k: v for k, v in textures.items() if k != "particle"}
-    unique_paths = set(real_textures.values())
+    unique_paths = {v for v in real_textures.values() if isinstance(v, str)}
     if len(elements) >= 4 and len(unique_paths) == 1 and len(used_tex) <= 1:
         warnings.append(
             f"[multi_part_single_texture] {len(elements)} elements all share 1 texture `{next(iter(unique_paths))}`; "
@@ -116,10 +119,15 @@ def main():
         print(f"[ERROR] Path not found: {args.path}", file=sys.stderr)
         sys.exit(1)
 
+    if not targets:
+        sys.exit("No JSON models found")
     total_issues = 0
     total_warnings = 0
     for fp in targets:
-        issues, warnings = audit_model_file(fp)
+        try:
+            issues, warnings = audit_model_file(fp)
+        except (OSError, ValueError, AttributeError, IndexError, TypeError) as exc:
+            issues, warnings = [f"Invalid model: {exc}"], []
         total_issues += len(issues)
         total_warnings += len(warnings)
         if issues or warnings or len(targets) == 1:

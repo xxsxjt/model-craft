@@ -2,7 +2,7 @@
 
 ## Scope
 
-This repository publishes open-source CLI scripts, workflow documentation, and minimal JSON templates for Yes Steve Model (YSM) development. It does not execute network requests, collect telemetry, or bundle credentials or third-party binary assets.
+The local Python tools process user-selected asset files. The optional WebGL viewer loads third-party JavaScript from CDNs; it is not an offline-only viewer. See [NOTICE.md](NOTICE.md) for the origin of the bundled YSM examples. Use synthetic fixtures for public reports.
 
 ## Reporting Issues
 
@@ -15,6 +15,7 @@ Include:
 
 ## Safety Guarantees
 
-- `scripts/pack_ysm.py` refuses to overwrite existing `.zip` archives by default unless `--overwrite` is explicitly passed.
+- `scripts/pack_ysm.py` refuses existing ZIP destinations unless `--force` is explicitly passed. Keep the ZIP outside the runtime directory. The optional `--auto-fix` changes input files; use a copy.
+- `scripts/delivery.py` records new external receipts only. A receipt compares bytes, not authorship, rights, or visual quality.
 - `scripts/scaffold_animations.py` merges new entries non-destructively and preserves existing custom animation definitions.
 - `scripts/audit_ysm.py` operates read-only unless `--fix` is explicitly specified on an unpacked directory.

@@ -9,7 +9,7 @@
 
 一个面向 AI Agent 与技术美术的**跨引擎通用 3D 建模技能仓与工程工具集**——覆盖 **通用 3D 管线（Blender / Godot 4 / Unity / Unreal / Three.js 的 glTF 2.0、GLB、OBJ）**、**Minecraft 3D 方块/物品/实体/Boss/VFX 建模**，以及 **Minecraft Yes Steve Model（YSM 2.3 – 2.6.5）** 完整工作流。
 
-> 原仓库名 `xxsxjt/ysm-model-craft`；所有既有 YSM 脚本、模板、文档与 WebGL 预览器路径均保持 100% 向后兼容。
+**制作资产：** [SKILL.md](SKILL.md) · **维护仓库：** [AGENTS.md](AGENTS.md) · **校验交付：** [导出与交付清单](references/delivery.md)
 
 ---
 
@@ -17,7 +17,7 @@
 
 无论在哪个 3D 引擎里，AI 和手工建模最常踩的坑都高度一致：负缩放或 Per-Face `mirror: true` 导致法线翻转黑影、细长面直接套 `[0,0,16,16]` 导致 UV 拉伸（`uv_aspect_squash`）、拍平骨骼枢轴树导致动画散架、模型悬空（`min_y != 0`）、复杂摆件全用同一张贴图糊成一团、动画控制器悬空引用、以及特效面片边缘硬如纸片。
 
-`model-craft` 将**跨引擎 3D 工程铁律**、**零依赖 CLI 审计器**、**净室原创骨架与动画生成器**以及 **WebGL 实时预览器**统一封装为标准 Agent Skill（`SKILL.md`），开箱即用。
+网格审计、Minecraft JSON 检查和交付校验只需 Python 标准库。YSM 工具使用 Pillow 和 NumPy；WebGL 预览器可选。
 
 ---
 
@@ -25,11 +25,13 @@
 
 ```text
 model-craft/
-├── SKILL.md                             # 跨引擎通用 Agent Skill 路由入口
+├── AGENTS.md / SKILL.md                # 维护仓库 / 制作资产
 ├── README.md / README.zh-CN.md          # 中英双语说明文档
 ├── LICENSE / NOTICE.md / CHANGELOG.md   # GNU AGPLv3 协议与净室原创声明
 ├── CONTRIBUTING.md / SECURITY.md        # 贡献指南与安全策略
 ├── references/
+│   ├── delivery.md                     # 导出方向、校验清单与验收范围
+│   ├── ysm-three-view-review.md        # 三视图精修与关键姿势检查
 │   ├── universal-3d-principles.md       # 跨引擎坐标/手性、UV、枢轴、布料物理与 Alpha 规范
 │   ├── universal-gltf-and-engines.md    # glTF 2.0 / GLB / OBJ 与 Blender/Godot/Unity/Three.js 指南
 │   ├── mc-entities-blocks-vfx.md        # MC 3D 方块/物品、Boss 骨骼、ModelPart 站姿、VFX 与 GUI
@@ -38,6 +40,7 @@ model-craft/
 │   ├── animations-and-mods.md           # YSM 12 大联动动画模块与四象限动态裙摆 Molang
 │   └── troubleshooting.md               # 渲染黑影、穿模、武器隐身等常见故障根因修复
 ├── scripts/
+│   ├── delivery.py                      # [通用] 记录与复核 SHA-256
 │   ├── audit_mesh.py                    # [通用 3D] .obj / .gltf / .glb 零依赖审计器
 │   ├── audit_mc_json.py                 # [Minecraft] 3D 方块/物品 JSON 零依赖审计器
 │   ├── generate_base_rig.py             # [YSM] 100% 原创 AGPLv3 二次元角色骨架生成器
@@ -53,6 +56,8 @@ model-craft/
 ├── viewer/
 │   └── index.html                       # 独立 WebGL YSM 3D 与 MC 光影预览器
 └── tests/
+    ├── test_repository.py               # 路由、链接与命令一致性检查
+    ├── test_delivery.py                 # 清单、ZIP 与失败路径回归
     ├── test_universal_auditors.py       # audit_mesh.py 与 audit_mc_json.py 单元测试
     └── test_ysm_toolkit.py              # YSM 生成/脚手架/审计/打包端到端测试
 ```
@@ -83,43 +88,39 @@ python3 scripts/audit_mesh.py path/to/prop.obj
 ### 2. Minecraft 3D 方块与物品 JSON 审计器（仅 Python 标准库）
 
 ```bash
-python3 scripts/audit_mc_json.py path/to/assets/<modid>/models/block/
+python3 scripts/audit_mc_json.py path/to/assets/example/models/block/
 python3 scripts/audit_mc_json.py path/to/furnace.json
 ```
 
-自动拦截：
+错误会导致检查失败。UV 拉伸、复用贴图和非常规旋转会给出复核提示，不能仅凭提示判定外观不合格：
 - `uv_aspect_squash`：细长面误套 `[0, 0, 16, 16]` 造成的 >2.2× UV 拉伸变形
 - `multi_part_single_texture`：4 个以上组件构成的多部件模型全部复用同一张贴图
 - 未解析的 `#texture` 别名
-- 超出 Java 合法角度（`±45 / ±22.5 / 0`）的旋转或超出 `[-16, 32]` 边界的坐标
+- 偏离经典角度集合的旋转，以及超出 `[-16, 32]` 的组件坐标
 
 ### 3. YSM 2.3 – 2.6.5 角色生成、审计、渲染与打包
 
-原生兼容 **Minecraft 1.20.1 / 1.21.1 / 26.1.2（Forge / Fabric / NeoForge）**：
+按需求选择起点：在现有授权骨架的版本副本上精修、独立建模，或在**未占用的路径**中生成示例。以下命令在仓库根目录的虚拟环境运行，`python` 和 `python3` 需指向同一解释器。
+
+内置女版样板有当前审计器无法匹配的动画骨骼；男版是没有 `ysm.json` 的旧式结构。两者均为可选参考，并非可直接通过验收的工程，来源见 [NOTICE.md](NOTICE.md)。
 
 ```bash
-# 仅 YSM 三视图渲染与程序化贴图绘制需要 pillow 与 numpy
-pip install pillow numpy
-
-# 生成净室原创 AGPLv3 二次元 YSM 2.6.5 基础骨架 + 全部 12 大动画模块（共 135 条动画）
+python3 -m pip install -r requirements.txt
 python3 scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
-
-# 审计并自动修复（孤立骨骼、Per-Face mirror:true 黑影、动画骨骼/控制器引用、2.6.5 规范槽位键）
-python3 scripts/audit_ysm.py ./my_pack --fix
-
-# 渲染严格 Bedrock 0°/90°/180° 正交三视图与局部放大审计图
+# 如需修复，只改工作副本，渲染前重新审计。
+python3 scripts/audit_ysm.py ./my_pack
 python3 scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
-
-# 修改既有角色时，按指南对照正/侧/背并抽查动作与第一人称姿势（冲突时正面优先）
-# 见 references/ysm-three-view-review.md
-
-# 全量校验并防覆盖打包
-python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip --auto-fix
+# 复核三视图和动作样本；打包时不再自动修改已验收的输入。
+python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip
+python3 scripts/delivery.py record ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
+python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
 ```
+
+动作抽查见[三视图精修流程](references/ysm-three-view-review.md)。ZIP 和清单放在运行目录外；修改素材后重做受影响的预览并生成新清单。离线检查不能证明游戏、加载器或 YSM 实机兼容性。
 
 ### 4. 独立 WebGL 3D 与 MC 光影预览器（`viewer/index.html`）
 
-直接在浏览器打开 `viewer/index.html`，拖入 YSM `.zip` 或 `main.json` + `.png` 即可在原生 Bedrock 坐标系下以 1:1 自动构图预览模型，支持 6 套 MC 光影预设（原版、BSL、Complementary、Sildur's、SEUS、深夜）、Per-Face `mirror: true` 黑影模拟、`ysmGlow` 自发光辉光及骨骼分组开关。
+可选的[浏览器预览器](viewer/index.html) 会从 CDN 加载脚本，可预览 YSM ZIP 或模型与贴图。它用于辅助目检，不能代替目标引擎或客户端验收。
 
 ---
 
@@ -132,7 +133,7 @@ python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip --auto-fix
 ## 运行测试
 
 ```bash
-python3 -m py_compile scripts/*.py tests/*.py
+python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -v
 ```
 
@@ -140,4 +141,4 @@ python3 -m unittest discover -s tests -v
 
 ## 开源协议与原创声明
 
-本仓库采用 **GNU Affero General Public License v3.0（GNU AGPLv3）** 开源，详见 [LICENSE](./LICENSE) 与 [NOTICE.md](./NOTICE.md)。所有脚本、文档与模板均为 100% 净室原创，不包含任何第三方模型、贴图或闭源资产。
+项目代码和文档采用 [GNU AGPLv3](LICENSE)。随仓库提供的参考样板单独标明来源和署名，见 [NOTICE.md](NOTICE.md)。

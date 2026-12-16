@@ -4,3 +4,23 @@ __pycache__/
 *.tmp
 /tmp/
 audit_crops/
+.venv/
+.env
+.env.*
+!.env.example
+private/
+temporary/
+working/
+evidence/
+cache/
+*.log
+
+# Quick-start output only. Keep the tracked template trees visible.
+/my_pack/
+/my_character_v1/
+/crops/
+/aria_3view.png
+/my_char_3view.png
+/review.json
+/Aria_v1.zip
+/MyCharacter_v1.zip

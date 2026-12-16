@@ -20,29 +20,32 @@ import json
 import os
 import sys
 import zipfile
+from contextlib import ExitStack
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from delivery import files_under
 
 
-def load_pack_files(path):
+def load_pack_files(path, stack):
     """Returns (is_zip, list_files_fn, read_bytes_fn)."""
     if os.path.isdir(path):
+        root = Path(path)
+        members = {p.relative_to(root).as_posix(): p for p in files_under(root)}
+
         def read_bytes(rel):
-            fp = os.path.join(path, rel)
-            return open(fp, "rb").read() if os.path.exists(fp) else None
+            return members[rel].read_bytes() if rel in members else None
 
         def list_files():
-            out = []
-            for r, _, fs in os.walk(path):
-                for fn in fs:
-                    out.append(os.path.relpath(os.path.join(r, fn), path).replace("\\", "/"))
-            return sorted(out)
+            return sorted(members)
 
         return False, list_files, read_bytes
     elif zipfile.is_zipfile(path):
-        zf = zipfile.ZipFile(path, "r")
+        zf = stack.enter_context(zipfile.ZipFile(path, "r"))
         names = sorted(zf.namelist())
+        if len(names) != len(set(names)):
+            raise ValueError("Duplicate ZIP member")
         prefix = ""
         if not any(n == "ysm.json" for n in names):
             for n in names:
@@ -63,7 +66,18 @@ def load_pack_files(path):
 
 
 def audit_pack(path, auto_fix=False):
-    is_zip, list_files, read_bytes = load_pack_files(path)
+    with ExitStack() as stack:
+        try:
+            return _audit_pack(path, auto_fix, stack)
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError,
+                ZeroDivisionError, zipfile.BadZipFile) as exc:
+            message = f"Invalid YSM input ({type(exc).__name__}): {exc}"
+            print(f"[ERROR] {message}")
+            return [message], []
+
+
+def _audit_pack(path, auto_fix, stack):
+    is_zip, list_files, read_bytes = load_pack_files(path, stack)
     if auto_fix and is_zip:
         print("[WARN] --fix only modifies unpacked directories; ignoring --fix on .zip archive.")
         auto_fix = False
@@ -91,6 +105,8 @@ def audit_pack(path, auto_fix=False):
     main_raw = read_bytes(main_rel)
     if not main_raw:
         issues.append(f"Missing main model: {main_rel}")
+        for issue in issues:
+            print(f"[ERROR] {issue}")
         return issues, warnings
 
     model = json.loads(main_raw.decode("utf-8"))
@@ -100,6 +116,8 @@ def audit_pack(path, auto_fix=False):
     uv_h = desc.get("texture_height", 256)
     bones = geo["bones"]
     bmap = {b["name"]: b for b in bones}
+    if not bones or len(bmap) != len(bones):
+        issues.append("Expected nonempty main skeleton with unique bone names")
     arm_bmap = {}
     arm_rel = player_sec.get("model", {}).get("arm")
     if arm_rel:
@@ -241,6 +259,16 @@ def audit_pack(path, auto_fix=False):
                         val = entry.get(field)
                         if isinstance(val, str) and val not in file_set:
                             missing_refs.append(f"{section_name}[{idx}].{field} -> {val}")
+    tex_entries = player_sec.get("texture", [])
+    if isinstance(tex_entries, (str, dict)):
+        tex_entries = [tex_entries]
+    texture_paths = []
+    for index, entry in enumerate(tex_entries):
+        ref = entry.get("uv") if isinstance(entry, dict) else entry
+        if not isinstance(ref, str) or ref not in file_set:
+            missing_refs.append(f"texture[{index}] -> {ref}")
+        else:
+            texture_paths.append(ref)
     if missing_refs:
         issues.append(f"Missing referenced files ({len(missing_refs)}): {missing_refs[:8]}")
 
@@ -273,18 +301,18 @@ def audit_pack(path, auto_fix=False):
                 break
 
     # 5. Texture, texel density & YSM 2.6.5 semi-transparency audit
-    tex_entries = player_sec.get("texture", [])
-    tex_rel = None
-    if tex_entries:
-        first = tex_entries[0]
-        tex_rel = first["uv"] if isinstance(first, dict) else first
+    tex_rel = texture_paths[0] if texture_paths else None
     if not tex_rel:
         tex_rel = next((f for f in files if f.endswith(".png") and "textures/" in f), None)
 
     tex_info = "N/A"
+    if not tex_rel and not tex_entries:
+        issues.append("Missing player texture")
     if tex_rel:
         traw = read_bytes(tex_rel)
-        if traw:
+        if not traw:
+            issues.append(f"Empty player texture: {tex_rel}")
+        else:
             im = Image.open(io.BytesIO(traw)).convert("RGBA")
             tw, th = im.size
             sx, sy = tw / uv_w, th / uv_h

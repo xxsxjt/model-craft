@@ -76,4 +76,8 @@ Keep separate results for (a) JSON/UV/bone/controller audits, (b) offline orthog
 
 ## 8. Package Without Losing the Audit Trail
 
-Save the new pack, editable project, three-view board, action sheets, score table, and validation receipt under the new version. Hash generated deliverables when reproducibility matters. Run `audit_ysm.py`, the relevant test suite, and `pack_ysm.py` without overwriting an existing release. Keep the previous version intact for rollback.
+Use the [shared delivery checklist and receipt commands](delivery.md) for the final files.
+
+Keep the previous version intact. Finish any repairs on the new copy, then run `audit_ysm.py` and the relevant tests. Render and sample poses from that exact copy. Record SHA-256 for the inputs, editable project, runtime files, three-view board, action sheets and score table in a separate validation receipt.
+
+Run `pack_ysm.py` without `--auto-fix` on the reviewed copy. Keep the ZIP and review evidence outside the pack directory. Reopen the ZIP, verify paths and CRCs, and compare each required runtime member's SHA-256 with the receipt. Record the final ZIP hash in a sidecar. If a fix changes the inputs, repeat the affected checks and renders, update the receipt and build a new ZIP.

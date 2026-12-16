@@ -17,6 +17,24 @@ import audit_mc_json
 
 
 class TestAuditMesh(unittest.TestCase):
+    def test_obj_relative_and_invalid_indices(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "indices.obj")
+            for refs, valid in (("-3 -2 -1", True), ("0 2 3", False), ("1 2 4", False),
+                                ("1/1 2/1 3/1", False), ("1//1 2//1 3//1", False)):
+                with open(path, "w", encoding="utf-8") as stream:
+                    stream.write(f"v 0 0 0\nv 1 0 0\nv 0 1 0\nf {refs} # end of face\n")
+                issues, _ = audit_mesh.audit_obj(path)
+                self.assertEqual(not issues, valid, refs)
+
+    def test_empty_primitive_list_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "empty.gltf")
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump({"asset": {"version": "2.0"}, "meshes": [{"primitives": []}]}, stream)
+            issues, _ = audit_mesh.audit_gltf(path)
+            self.assertIn("no mesh primitives", str(issues))
+
     def test_clean_obj_passes(self):
         with tempfile.TemporaryDirectory() as td:
             fp = os.path.join(td, "cube.obj")
@@ -91,6 +109,37 @@ class TestAuditMesh(unittest.TestCase):
 
 
 class TestAuditMcJson(unittest.TestCase):
+    def test_uv_warning_uses_face_rotation_and_identifies_location(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "rotated.json")
+            face = {"uv": [0, 0, 16, 2], "rotation": 90, "texture": "#all"}
+            doc = {"textures": {"all": "block/test"}, "elements": [
+                {"from": [0, 0, 0], "to": [2, 16, 2], "faces": {"north": face}}
+            ]}
+            for angle in (90, 270, 0, 180):
+                face["rotation"] = angle
+                with open(path, "w", encoding="utf-8") as stream:
+                    json.dump(doc, stream)
+                issues, warnings = audit_mc_json.audit_model_file(path)
+                self.assertEqual(issues, [])
+                if angle in (90, 270):
+                    self.assertEqual(warnings, [])
+                else:
+                    self.assertIn("elements[0].north face=2x16 uv=16x2", str(warnings))
+
+    def test_empty_directory_and_malformed_json_fail_cli(self):
+        with tempfile.TemporaryDirectory() as td:
+            for empty in (True, False):
+                if not empty:
+                    with open(os.path.join(td, "broken.json"), "w", encoding="utf-8") as stream:
+                        stream.write("{")
+                result = subprocess.run(
+                    [sys.executable, os.path.join(SCRIPTS_DIR, "audit_mc_json.py"), td],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_clean_mc_block_passes(self):
         with tempfile.TemporaryDirectory() as td:
             fp = os.path.join(td, "clean_block.json")

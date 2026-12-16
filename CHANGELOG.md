@@ -4,6 +4,19 @@ All notable changes to `model-craft` (formerly `ysm-model-craft`) are documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- A model-neutral maintainer guide, bilingual quick starts, pull request checklist and cross-platform CI for the synthetic tests and documentation contracts.
+- Standard-library `delivery.py record|verify` for external SHA-256 receipts covering runtime files, review evidence and optional ZIPs. See [the delivery checklist](references/delivery.md).
+
+### Changed
+- Bundled rigs are optional references. The example uses a generated candidate, checks exported dial orientation, and separates repairs from final rendering and packing.
+- YSM packaging now requires a directory and an external `.zip` destination. It verifies the staged archive and re-audits its contents before publishing. Existing `--auto-fix` and `--force` flags remain opt-in.
+
+### Fixed
+- Missing secondary YSM textures, empty skeletons, invalid OBJ indices and glTF meshes without primitives no longer pass silently. Minecraft JSON UV warnings account for face rotation and identify sample faces.
+
 ## [1.4.0] - 2026-12-15
 
 ### Added
