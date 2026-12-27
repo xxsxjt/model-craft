@@ -30,8 +30,8 @@ model-craft/
 ├── LICENSE / NOTICE.md / CHANGELOG.md   # GNU AGPLv3 协议与净室原创声明
 ├── CONTRIBUTING.md / SECURITY.md        # 贡献指南与安全策略
 ├── references/
-│   ├── delivery.md                     # 导出方向、校验清单与验收范围
-│   ├── ysm-three-view-review.md        # 三视图精修与关键姿势检查
+│   ├── delivery.md                     # 导出、实例覆盖与验收范围
+│   ├── ysm-three-view-review.md        # 三视图精修、选人姿势与惯性动作检查
 │   ├── universal-3d-principles.md       # 跨引擎坐标/手性、UV、枢轴、布料物理与 Alpha 规范
 │   ├── universal-gltf-and-engines.md    # glTF 2.0 / GLB / OBJ 与 Blender/Godot/Unity/Three.js 指南
 │   ├── mc-entities-blocks-vfx.md        # MC 3D 方块/物品、Boss 骨骼、ModelPart 站姿、VFX 与 GUI
@@ -41,6 +41,7 @@ model-craft/
 │   └── troubleshooting.md               # 渲染黑影、穿模、武器隐身等常见故障根因修复
 ├── scripts/
 │   ├── delivery.py                      # [通用] 记录与复核 SHA-256
+│   ├── update_ysm.py                    # [YSM] 预检、替换和回读实例角色包
 │   ├── audit_mesh.py                    # [通用 3D] .obj / .gltf / .glb 零依赖审计器
 │   ├── audit_mc_json.py                 # [Minecraft] 3D 方块/物品 JSON 零依赖审计器
 │   ├── generate_base_rig.py             # [YSM] 100% 原创 AGPLv3 二次元角色骨架生成器
@@ -58,6 +59,7 @@ model-craft/
 └── tests/
     ├── test_repository.py               # 路由、链接与命令一致性检查
     ├── test_delivery.py                 # 清单、ZIP 与失败路径回归
+    ├── test_update_ysm.py               # 实例回读与批量回滚测试
     ├── test_universal_auditors.py       # audit_mesh.py 与 audit_mc_json.py 单元测试
     └── test_ysm_toolkit.py              # YSM 生成/脚手架/审计/打包端到端测试
 ```
@@ -116,7 +118,9 @@ python3 scripts/delivery.py record ./my_pack ./review.json --ysm --zip ./Aria_v1
 python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
 ```
 
-动作抽查见[三视图精修流程](references/ysm-three-view-review.md)。ZIP 和清单放在运行目录外；修改素材后重做受影响的预览并生成新清单。离线检查不能证明游戏、加载器或 YSM 实机兼容性。
+按[选人姿势与动态检查](references/ysm-three-view-review.md#selection-and-motion)对照日常眼型和展示循环，检查侧发是否挡住虹膜，从侧面核实持物接触。导出的 ZIP 和清单放在模型源目录外；修改素材后重做受影响的预览并生成新清单。
+
+**要更新已有实例？** 见 [YSM 覆盖安装流程](references/delivery.md#ysm-updates)。`scripts/update_ysm.py` 默认只预检。已获授权时用 `--apply` 备份并替换，再用 `--check` 回读实例、确认旧包名已退出。项目已约定自动覆盖时，在同一轮交付中完成这一步。安装完成不代表已通过游戏实测。
 
 ### 4. 独立 WebGL 3D 与 MC 光影预览器（`viewer/index.html`）
 

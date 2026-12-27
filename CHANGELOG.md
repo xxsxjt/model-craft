@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- [YSM selection and motion review](references/ysm-three-view-review.md#selection-and-motion) for per-character baselines, eye layers, blinks, projected hair occlusion, attachments and held props.
+- [Verified YSM instance updates](references/delivery.md#ysm-updates) with `scripts/update_ysm.py`: plan exact ZIP replacements, back up the batch, handle renamed packs, roll back failed switches and check the installed copies.
 - A model-neutral maintainer guide, bilingual quick starts, pull request checklist and cross-platform CI for the synthetic tests and documentation contracts.
 - Standard-library `delivery.py record|verify` for external SHA-256 receipts covering runtime files, review evidence and optional ZIPs. See [the delivery checklist](references/delivery.md).
 

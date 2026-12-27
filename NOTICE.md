@@ -6,7 +6,7 @@ This file documents the provenance of all files in `xxsxjt/model-craft` (formerl
 
 All scripts, documentation, viewer assets, and minimal JSON scaffolds authored for this project are released under the **GNU Affero General Public License v3.0 (GNU AGPLv3)** (see [LICENSE](./LICENSE)):
 
-- **Universal & Minecraft CLI Scripts (`scripts/`)**: `audit_mesh.py`, `audit_mc_json.py`, `generate_base_rig.py`, `audit_ysm.py`, `scaffold_animations.py`, `add_iss_hooks.py`, `render_3view.py`, `pack_ysm.py`, and `delivery.py`.
+- **Universal & Minecraft CLI Scripts (`scripts/`)**: `audit_mesh.py`, `audit_mc_json.py`, `generate_base_rig.py`, `audit_ysm.py`, `scaffold_animations.py`, `add_iss_hooks.py`, `render_3view.py`, `pack_ysm.py`, `delivery.py`, and `update_ysm.py`.
 - **Workflow & Engineering Docs (`SKILL.md`, `README.md`, `README.zh-CN.md`, `references/`)**.
 - **Minimal JSON Scaffolds (`assets/`) & WebGL Previewer (`viewer/index.html`)**.
 

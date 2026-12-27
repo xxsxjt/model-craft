@@ -15,6 +15,7 @@ Use this file when **changing the repository**. To **make an asset**, follow [SK
 | Minecraft JSON / UV | `scripts/audit_mc_json.py`, `references/mc-entities-blocks-vfx.md` | Include a legitimate face and a defective face |
 | YSM rigs, animation, controllers and poses | `scripts/audit_ysm.py`, generator/scaffold scripts, `references/ysm-three-view-review.md` | `tests/test_ysm_toolkit.py`; distinguish main and arm tracks |
 | Receipts and packaging | `scripts/delivery.py`, `scripts/pack_ysm.py`, `references/delivery.md` | `tests/test_delivery.py`; test stale input, failed writes and prior-file preservation |
+| Installed YSM packs | `scripts/update_ysm.py`, `references/delivery.md` | `tests/test_update_ysm.py`; use synthetic instances for replacement, rollback and readback |
 | Browser preview | `viewer/index.html` | Describe actual manual coverage separately; CLI tests do not exercise WebGL |
 
 ## Before handing off

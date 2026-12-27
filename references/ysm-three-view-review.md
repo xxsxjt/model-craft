@@ -8,6 +8,7 @@ Use this workflow when refining an existing YSM character from front, side, and 
 2. Copy the pack to a new versioned directory (`character_v2`, `character_v3`, …). Never edit the only copy of a working pack.
 3. Record a protected list before editing: face/eye geometry and source pixels, hand and item locators, model pivots, animation/controller files, physics chains, mod hooks, and any approved outfit details. Change a protected item only when the reference requires it, then document the reason and rerun its checks.
 4. Keep the original reference sheets and model renders as separate, unmodified files. Do not paint reference artwork into the model texture.
+5. For a cast, record each role's selected source hash, protected parts, accepted exceptions and latest feedback. A preferred silhouette may come from an earlier revision. Carry its known issues with it, not a later revision's test results. For a two-character fix, compare the other characters' final ZIPs to their approved hashes.
 
 ## 2. Read All Three Views
 
@@ -63,12 +64,36 @@ Run the static integrity audit, then inspect the actual linked animation files a
 | Area | Samples |
 | --- | --- |
 | `main` | idle, walk at two phases, run at two phases, sneak/crouch, jump/apex/landing, fly, swim, climb, sit, ride/boat, hit reaction |
+| Selection | Actual preview clip (often `gui` in `main`), hover/focus controllers if bound, blink, transition back to idle |
 | `arm` | empty hand, sword swing, bow draw, shield/block, eat/drink, main hand and offhand |
 | `extra` | representative custom pose/emote and any signature action |
 | `fp_arm` | idle and movement layers; swing/use poses; both hand sides; cuff and sleeve continuity |
 | Registered integrations | spell casts (`iss`/`irons_spell_books`), firearm (`tac`), and any other declared mod channel |
 
 For each sample, check joint direction, foot/hand placement, layer clipping, hair/cloth motion, attachment orientation, and screen-edge/crosshair clearance. Confirm every animation bone exists in the correct model, every controller reference resolves, and both first-person arms match the intended hand geometry. A channel name being present is not proof that its pose or controller works.
+
+<a id="selection-and-motion"></a>
+### Selection poses / 选人姿势与眉眼
+
+Use one pose reference per role. Mark the support foot, gesture, grip, intended contact and prop direction. Label the character's left/right separately from screen left/right. For a compact standing pose, keep the knees and shoes in order and check both soles against the floor. For a lifted step, measure the free foot separately. Compare the reference with a full-body frame at the intended card crop before inspecting a turntable.
+
+1. **Isolate the edit.** Trace the preview through the manifest and controllers. For a preview-only change, compare the parsed animation files before and after excluding just the edited clip. Keep movement, combat, wheel toggles, item locators, first-person arms and secondary-motion settings intact. If adding a display prop, check its visibility in ordinary play as well.
+2. **Diagnose the expression.** Compare idle and selection with matched head orientation, light and scale. If a character looks angry, change one variable at a time: neutral lighting, fixed brow rotation/offset, then the visible eye layer. Check any card overlay. An extra dark iris outline can be a second display layer. Prefer the approved everyday eyes when no distinct expression is requested; keep the original pixels and check open, partial, closed and reopened frames for double outlines or popping.
+3. **Test what the camera sees.** Check hands, sleeves and props against the eyes and key chest details. Inspect side locks separately: they can cover the outer iris without touching the face or crossing the pupil center. For a measurable check, sample a grid across each visible iris (e.g. 9×9), test for nearer opaque hair along the camera rays, and record the affected side, frames and peak covered samples. Exclude fully closed frames; distinguish partial blinks from hair. Report the camera and sample coverage, not a blanket visibility claim.
+4. **Verify the grip in depth.** A shaft can line up with a palm in front view but float behind it. Check the length of shaft inside the palm, wrist bend, sleeve clearance and tip direction from the side. For a grounded staff, measure the lower endpoint against the floor; for a drawn blade, check that the scabbard is empty. Verify deliberate contacts such as a hand on a brim separately from forbidden intersections.
+
+### Hair and attachments / 发束与背饰
+
+| Question | Evidence to collect |
+| --- | --- |
+| Does the silhouette match? | Compare the crown, ear transition, nape and tips at the same front, rear and three-quarter angles. Keep broad continuous locks where the reference calls for them. Extra short horizontal cuts can fragment the flow even when every piece is connected. |
+| Is the hair connected? | Check adjacent segment overlap and a path from each moving strip back to the head in the posed geometry. A parent bone alone does not close a visual gap. |
+| Does it intersect the body? | Inspect torso, collar, sleeves and moving panels separately. Exclude hidden locator boxes. Record offending pairs, frame count and worst penetration in model units. |
+| Is the attachment seated? | Hide the hair briefly to inspect anchors and straps. Measure the gap to the back at several points in torso-local space, then restore the hair and check the full silhouette. Correct an oversized offset before bending the entire ponytail around a floating accessory. |
+
+Review the **packed** animation over a full cycle, including the wrap. Compare endpoint transforms rather than raw angles (a complete turn can return to the same orientation). For motion changes, also sample head turns, pitch extremes, crouch transitions, direction reversals, abrupt stops and settling with inertia enabled. Record duration, rate, per-scenario denominators and any unmodeled controller behavior. A clean selection loop does not clear a hood collision during locomotion. Static three-view rendering and `audit_ysm.py` alone do not perform these motion or visibility checks.
+
+中文速记：逐人锁定底稿和参考姿势。眉眼先分清光照、固定压眉、眼层和侧发遮挡，再查眨眼和循环。发型轮廓、发片接缝、身体穿插、背饰挂点与离背间距分别验收。区分持物应接触的位置和必须避让的部位；按动作记录仍存在的问题。
 
 ## 7. Mark Evidence Level Honestly
 
@@ -78,6 +103,8 @@ Keep separate results for (a) JSON/UV/bone/controller audits, (b) offline orthog
 
 Use the [shared delivery checklist and receipt commands](delivery.md) for the final files.
 
-Keep the previous version intact. Finish any repairs on the new copy, then run `audit_ysm.py` and the relevant tests. Render and sample poses from that exact copy. Record SHA-256 for the inputs, editable project, runtime files, three-view board, action sheets and score table in a separate validation receipt.
+Keep the previous source version intact. Finish any repairs on the new copy, then run `audit_ysm.py` and the relevant tests. Render and sample poses from that exact copy. Record SHA-256 for the inputs, editable project, runtime files, three-view board, action sheets and score table in a separate validation receipt.
 
 Run `pack_ysm.py` without `--auto-fix` on the reviewed copy. Keep the ZIP and review evidence outside the pack directory. Reopen the ZIP, verify paths and CRCs, and compare each required runtime member's SHA-256 with the receipt. Record the final ZIP hash in a sidecar. If a fix changes the inputs, repeat the affected checks and renders, update the receipt and build a new ZIP.
+
+If the project calls for an [instance update](delivery.md#ysm-updates), replace the approved active copies after verification. Preserve historical versions outside the loader's model directory.

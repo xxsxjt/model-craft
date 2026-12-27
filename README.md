@@ -30,8 +30,8 @@ model-craft/
 ├── LICENSE / NOTICE.md / CHANGELOG.md   # GNU AGPLv3 + clean-room provenance
 ├── CONTRIBUTING.md / SECURITY.md        # Contribution & security policies
 ├── references/
-│   ├── delivery.md                     # Export orientation, receipts and evidence levels
-│   ├── ysm-three-view-review.md        # Character refinement and pose review
+│   ├── delivery.md                     # Export, installation and evidence levels
+│   ├── ysm-three-view-review.md        # Refinement, selection poses and secondary motion
 │   ├── universal-3d-principles.md       # Engine-agnostic coords, UVs, pivots, cloth, alpha
 │   ├── universal-gltf-and-engines.md    # glTF 2.0 / GLB / OBJ + Blender/Godot/Unity/Three.js
 │   ├── mc-entities-blocks-vfx.md        # MC 3D JSON blocks/items, Bosses, ModelPart, VFX, GUI
@@ -41,6 +41,7 @@ model-craft/
 │   └── troubleshooting.md               # Root-cause fixes for rendering & rigging bugs
 ├── scripts/
 │   ├── delivery.py                      # [All formats] SHA-256 record and verify
+│   ├── update_ysm.py                    # [YSM] Plan, replace and verify installed ZIPs
 │   ├── audit_mesh.py                    # [Universal] .obj / .gltf / .glb auditor (stdlib only)
 │   ├── audit_mc_json.py                 # [Minecraft] 3D block/item JSON auditor (stdlib only)
 │   ├── generate_base_rig.py             # [YSM] Clean-room AGPLv3 anime base-rig generator
@@ -58,6 +59,7 @@ model-craft/
 └── tests/
     ├── test_repository.py               # Routing, local links and CLI parity
     ├── test_delivery.py                 # Receipt, ZIP and failure-path checks
+    ├── test_update_ysm.py               # Instance readback and batch rollback
     ├── test_universal_auditors.py       # Unit tests for audit_mesh.py & audit_mc_json.py
     └── test_ysm_toolkit.py              # End-to-end tests for YSM rig/scaffold/audit/pack
 ```
@@ -116,7 +118,9 @@ python3 scripts/delivery.py record ./my_pack ./review.json --ysm --zip ./Aria_v1
 python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
 ```
 
-See [three-view review](references/ysm-three-view-review.md) for pose sampling. Keep ZIPs and receipts outside the runtime tree. Re-render and create a new receipt after changes. Offline checks do not confirm Minecraft, loader or YSM compatibility.
+For [selection poses and motion](references/ysm-three-view-review.md#selection-and-motion), compare the everyday eyes with the preview loop, check hair against the visible iris and verify prop contacts in depth. Keep export ZIPs and receipts outside the source tree. Re-render and create a new receipt after changes.
+
+**Updating an existing instance?** Follow the [YSM replacement workflow](references/delivery.md#ysm-updates). `scripts/update_ysm.py` plans by default. Use `--apply` for authorized updates with verified backups, then `--check` to confirm the installed bytes and retired names. A project with automatic replacement enabled should complete this step as part of delivery. Installation does not establish in-game compatibility.
 
 ### 4. Interactive WebGL Shader Previewer (`viewer/index.html`)
 
