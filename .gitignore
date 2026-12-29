@@ -24,3 +24,10 @@ cache/
 /review.json
 /Aria_v1.zip
 /MyCharacter_v1.zip
+
+# The same example can run from the standalone sub-skill directory.
+/skills/ysm/my_pack/
+/skills/ysm/crops/
+/skills/ysm/aria_3view.png
+/skills/ysm/review.json
+/skills/ysm/Aria_v1.zip

@@ -15,7 +15,7 @@ Include:
 
 ## Safety Guarantees
 
-- `scripts/pack_ysm.py` refuses existing ZIP destinations unless `--force` is explicitly passed. Keep the ZIP outside the runtime directory. The optional `--auto-fix` changes input files; use a copy.
+- `skills/ysm/scripts/pack_ysm.py` refuses existing ZIP destinations unless `--force` is explicitly passed. Keep the ZIP outside the runtime directory. The optional `--auto-fix` changes input files; use a copy.
 - `scripts/delivery.py` records new external receipts only. A receipt compares bytes, not authorship, rights, or visual quality.
-- `scripts/scaffold_animations.py` merges new entries non-destructively and preserves existing custom animation definitions.
-- `scripts/audit_ysm.py` operates read-only unless `--fix` is explicitly specified on an unpacked directory.
+- `skills/ysm/scripts/scaffold_animations.py` merges new entries non-destructively and preserves existing custom animation definitions.
+- `skills/ysm/scripts/audit_ysm.py` operates read-only unless `--fix` is explicitly specified on an unpacked directory.

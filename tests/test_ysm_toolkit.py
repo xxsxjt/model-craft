@@ -3,6 +3,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,8 +12,9 @@ import unittest
 from PIL import Image
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-SCRIPTS_DIR = os.path.join(REPO_ROOT, "scripts")
-ASSETS_DIR = os.path.join(REPO_ROOT, "assets")
+YSM_DIR = os.path.join(REPO_ROOT, "skills", "ysm")
+SCRIPTS_DIR = os.path.join(YSM_DIR, "scripts")
+ASSETS_DIR = os.path.join(YSM_DIR, "assets")
 
 
 def make_synthetic_pack(root_dir, include_mirror_bug=False, include_orphan=False):
@@ -247,6 +249,11 @@ class TestYsmToolkit(unittest.TestCase):
 
     def test_generate_base_rig_with_all_animations_and_pack(self):
         with tempfile.TemporaryDirectory() as td:
+            # Exercise an isolated install without the parent scripts or official examples.
+            skill = os.path.join(td, "standalone skill", "ysm")
+            scripts = os.path.join(skill, "scripts")
+            shutil.copytree(SCRIPTS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(ASSETS_DIR, os.path.join(skill, "assets"))
             pack_dir = os.path.join(td, "anime_pack")
             out_zip = os.path.join(td, "anime_pack.zip")
             out_png = os.path.join(td, "preview.png")
@@ -255,7 +262,7 @@ class TestYsmToolkit(unittest.TestCase):
             res_gen = subprocess.run(
                 [
                     sys.executable,
-                    os.path.join(SCRIPTS_DIR, "generate_base_rig.py"),
+                    os.path.join(scripts, "generate_base_rig.py"),
                     pack_dir,
                     "--name", "Test Anime",
                     "--hair-color", "#eef2f9",
@@ -280,9 +287,11 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertIn("swem", slots)
             self.assertIn("tlm", slots)
             self.assertIn("fp_arm", slots)
+            with open(os.path.join(pack_dir, "controller", "combat_and_idle.json"), encoding="utf-8") as stream:
+                self.assertTrue(json.load(stream)["animation_controllers"])
 
             res_audit = subprocess.run(
-                [sys.executable, os.path.join(SCRIPTS_DIR, "audit_ysm.py"), pack_dir],
+                [sys.executable, os.path.join(scripts, "audit_ysm.py"), pack_dir],
                 capture_output=True,
                 text=True,
             )
@@ -291,7 +300,7 @@ class TestYsmToolkit(unittest.TestCase):
             self.assertNotIn("Low geometry complexity", res_audit.stdout)
 
             res_pack = subprocess.run(
-                [sys.executable, os.path.join(SCRIPTS_DIR, "pack_ysm.py"), pack_dir, out_zip, "--auto-fix"],
+                [sys.executable, os.path.join(scripts, "pack_ysm.py"), pack_dir, out_zip, "--auto-fix"],
                 capture_output=True,
                 text=True,
             )
@@ -300,7 +309,7 @@ class TestYsmToolkit(unittest.TestCase):
 
             # Second pack without --force must fail cleanly
             res_ow = subprocess.run(
-                [sys.executable, os.path.join(SCRIPTS_DIR, "pack_ysm.py"), pack_dir, out_zip],
+                [sys.executable, os.path.join(scripts, "pack_ysm.py"), pack_dir, out_zip],
                 capture_output=True,
                 text=True,
             )
@@ -309,7 +318,7 @@ class TestYsmToolkit(unittest.TestCase):
             res_ren = subprocess.run(
                 [
                     sys.executable,
-                    os.path.join(SCRIPTS_DIR, "render_3view.py"),
+                    os.path.join(scripts, "render_3view.py"),
                     os.path.join(pack_dir, "models", "main.json"),
                     os.path.join(pack_dir, "textures", "default.png"),
                     out_png,

@@ -1,0 +1,3 @@
+# YSM rendering and audit tools. Receipts use only the standard library.
+numpy>=1.23
+Pillow>=9.2

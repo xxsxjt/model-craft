@@ -1,3 +1,2 @@
-# YSM tools and test suite. Mesh, Minecraft JSON and receipts are stdlib-only.
-numpy>=1.23
-Pillow>=9.2
+# Full checkout and tests share the standalone YSM dependencies.
+-r skills/ysm/requirements.txt

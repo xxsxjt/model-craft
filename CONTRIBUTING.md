@@ -11,7 +11,7 @@ Thank you for contributing to `model-craft`. Start with the [maintainer map](AGE
 ## Change Workflow
 
 1. Describe the target format, expected behavior, compatibility constraints and a minimal reproduction. Preserve existing CLI names and receipt semantics; document any migration before changing them.
-2. Add a focused synthetic test for the new behavior and a failure case. Register any new CLI or reference in `SKILL.md`. Keep examples runnable in a new directory without private services or assets.
+2. Add a focused synthetic test for the new behavior and a failure case. Register any new CLI or reference in the owning `SKILL.md`. Keep [YSM](skills/ysm/SKILL.md) self-contained, with its dependencies, notice and assets inside `skills/ysm/`. Keep examples runnable in a new directory without private services or assets.
 3. Verify locally before opening a pull request:
    ```bash
    python -m pip install -r requirements.txt

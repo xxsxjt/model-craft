@@ -10,7 +10,7 @@ import zipfile
 
 from test_ysm_toolkit import make_synthetic_pack
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills/ysm/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import audit_ysm
 import delivery

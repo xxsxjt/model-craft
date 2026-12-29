@@ -7,14 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- [Cast and clipping review](references/ysm-three-view-review.md#cast-and-clipping): compare pixel scale, verify garment seams and moving attachments, and record visibility and contact coverage per motion.
-- [YSM example sourcing rules and pinned official template references](NOTICE.md#ysm-sources), with asset-level licensing and attribution checks.
-- [YSM selection and motion review](references/ysm-three-view-review.md#selection-and-motion) for per-character baselines, eye layers, blinks, projected hair occlusion, attachments and held props.
-- [Verified YSM instance updates](references/delivery.md#ysm-updates) with `scripts/update_ysm.py`: plan exact ZIP replacements, back up the batch, handle renamed packs, roll back failed switches and check the installed copies.
+- [YSM sub-skill](skills/ysm/SKILL.md) with a standalone entry point, Python requirements, license and source notice.
+- [Cast and clipping review](skills/ysm/references/ysm-three-view-review.md#cast-and-clipping): compare pixel scale, verify garment seams and moving attachments, and record visibility and contact coverage per motion.
+- [YSM example sourcing rules and pinned official template references](skills/ysm/NOTICE.md#ysm-sources), with asset-level licensing and attribution checks.
+- [YSM selection and motion review](skills/ysm/references/ysm-three-view-review.md#selection-and-motion) for per-character baselines, eye layers, blinks, projected hair occlusion, attachments and held props.
+- [Verified YSM instance updates](skills/ysm/references/delivery.md#ysm-updates) with `skills/ysm/scripts/update_ysm.py`: plan exact ZIP replacements, back up the batch, handle renamed packs, roll back failed switches and check the installed copies.
 - A model-neutral maintainer guide, bilingual quick starts, pull request checklist and cross-platform CI for the synthetic tests and documentation contracts.
 - Standard-library `delivery.py record|verify` for external SHA-256 receipts covering runtime files, review evidence and optional ZIPs. See [the delivery checklist](references/delivery.md).
 
 ### Changed
+- YSM guides, assets, official templates, viewer and tools now live under `skills/ysm/`. Use that prefix for new paths from the repository root. Existing `scripts/` commands and imports remain available in a full checkout; both entry points share the same receipt implementation.
 - Bundled rigs are optional references. The example uses a generated candidate, checks exported dial orientation, and separates repairs from final rendering and packing.
 - YSM packaging now requires a directory and an external `.zip` destination. It verifies the staged archive and re-audits its contents before publishing. Existing `--auto-fix` and `--force` flags remain opt-in.
 

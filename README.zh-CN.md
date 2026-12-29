@@ -9,7 +9,7 @@
 
 一个面向 AI Agent 与技术美术的**跨引擎通用 3D 建模技能仓与工程工具集**——覆盖 **通用 3D 管线（Blender / Godot 4 / Unity / Unreal / Three.js 的 glTF 2.0、GLB、OBJ）**、**Minecraft 3D 方块/物品/实体/Boss/VFX 建模**，以及 **Minecraft Yes Steve Model（YSM 2.3 – 2.6.5）** 完整工作流。
 
-**制作资产：** [SKILL.md](SKILL.md) · **维护仓库：** [AGENTS.md](AGENTS.md) · **校验交付：** [导出与交付清单](references/delivery.md)
+**主技能：** [Model Craft](SKILL.md) · **子技能：** [YSM](skills/ysm/SKILL.md) · **维护仓库：** [AGENTS.md](AGENTS.md) · **校验交付：** [导出与交付清单](references/delivery.md)
 
 ---
 
@@ -29,33 +29,16 @@ model-craft/
 ├── README.md / README.zh-CN.md          # 中英双语说明文档
 ├── LICENSE / NOTICE.md / CHANGELOG.md   # GNU AGPLv3 协议与净室原创声明
 ├── CONTRIBUTING.md / SECURITY.md        # 贡献指南与安全策略
-├── references/
-│   ├── delivery.md                     # 导出、实例覆盖与验收范围
-│   ├── ysm-three-view-review.md        # 三视图精修、选人姿势与惯性动作检查
-│   ├── universal-3d-principles.md       # 跨引擎坐标/手性、UV、枢轴、布料物理与 Alpha 规范
-│   ├── universal-gltf-and-engines.md    # glTF 2.0 / GLB / OBJ 与 Blender/Godot/Unity/Three.js 指南
-│   ├── mc-entities-blocks-vfx.md        # MC 3D 方块/物品、Boss 骨骼、ModelPart 站姿、VFX 与 GUI
-│   ├── blockbench-pixel-art.md          # 像素明暗梯度、正视图优先与发丝绘制规范
-│   ├── ysm-architecture.md              # YSM spec:2 清单、定位骨骼与 2.3–2.6.5 特性
-│   ├── animations-and-mods.md           # YSM 12 大联动动画模块与四象限动态裙摆 Molang
-│   └── troubleshooting.md               # 渲染黑影、穿模、武器隐身等常见故障根因修复
-├── scripts/
-│   ├── delivery.py                      # [通用] 记录与复核 SHA-256
-│   ├── update_ysm.py                    # [YSM] 预检、替换和回读实例角色包
-│   ├── audit_mesh.py                    # [通用 3D] .obj / .gltf / .glb 零依赖审计器
-│   ├── audit_mc_json.py                 # [Minecraft] 3D 方块/物品 JSON 零依赖审计器
-│   ├── generate_base_rig.py             # [YSM] 100% 原创 AGPLv3 二次元角色骨架生成器
-│   ├── scaffold_animations.py           # [YSM] 12 大 YSM 2.6.5 动画模块与控制器脚手架
-│   ├── add_iss_hooks.py                 # [YSM] 铁魔法 (ISS) 施法动画挂钩注入器
-│   ├── audit_ysm.py                     # [YSM] YSM 工程审计与自动修复工具
-│   ├── render_3view.py                  # [YSM] 严格 Bedrock 0°/90°/180° 正交三视图渲染器
-│   └── pack_ysm.py                      # [YSM] 校验与防覆盖打包脚本
-├── templates/
-│   ├── ysm-cc0-default/                 # 官方 CC0 YSM 2.6.5 女版默认样板（172 块体 + 全套 14 份官方手K动画）
-│   └── ysm-cc0-default-boy/             # 官方 CC0 YSM 男版默认样板
-├── assets/                              # 净室原创 YSM spec:2、控制器与多语言 JSON 模板
-├── viewer/
-│   └── index.html                       # 独立 WebGL YSM 3D 与 MC 光影预览器
+├── references/                          # 通用 3D、跨引擎、Minecraft JSON 与交付规范
+├── scripts/                             # 网格和 Minecraft 审计、交付清单、旧版 YSM 命令入口
+├── skills/ysm/                          # 可独立安装的 Yes Steve Model 子技能
+│   ├── SKILL.md / requirements.txt      # 子技能入口与 Python 依赖
+│   ├── LICENSE / NOTICE.md              # 代码许可、模板来源与原作者署名
+│   ├── references/                      # 骨架、像素、动作、排错与交付指南
+│   ├── scripts/                         # 生成、联动、审计、渲染、打包、校验与实例更新
+│   ├── assets/                          # 原创清单、控制器与多语言 JSON 脚手架
+│   ├── templates/                       # 两套可选的官方 CC0 参考模型
+│   └── viewer/index.html                # WebGL YSM 预览器
 └── tests/
     ├── test_repository.py               # 路由、链接与命令一致性检查
     ├── test_delivery.py                 # 清单、ZIP 与失败路径回归
@@ -104,35 +87,37 @@ python3 scripts/audit_mc_json.py path/to/furnace.json
 
 按需求选择起点：在现有授权骨架的版本副本上精修、独立建模，或在**未占用的路径**中生成示例。以下命令在仓库根目录的虚拟环境运行，`python` 和 `python3` 需指向同一解释器。
 
-内置女版样板有当前审计器无法匹配的动画骨骼；男版是没有 `ysm.json` 的旧式结构。两者均为可选参考，并非可直接通过验收的工程，来源见 [NOTICE.md](NOTICE.md)。
+内置女版样板有当前审计器无法匹配的动画骨骼；男版是没有 `ysm.json` 的旧式结构。两者均为可选参考，并非可直接通过验收的工程，来源见 [YSM 许可与署名](skills/ysm/NOTICE.md)。
 
 ```bash
 python3 -m pip install -r requirements.txt
-python3 scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
+python3 skills/ysm/scripts/generate_base_rig.py ./my_pack --name "Aria" --hair-color "#d8a86a" --outfit-primary "#2a3550" --with-all-animations
 # 如需修复，只改工作副本，渲染前重新审计。
-python3 scripts/audit_ysm.py ./my_pack
-python3 scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
+python3 skills/ysm/scripts/audit_ysm.py ./my_pack
+python3 skills/ysm/scripts/render_3view.py ./my_pack/models/main.json ./my_pack/textures/default.png ./aria_3view.png --audit-crops ./crops
 # 复核三视图和动作样本；打包时不再自动修改已验收的输入。
-python3 scripts/pack_ysm.py ./my_pack ./Aria_v1.zip
+python3 skills/ysm/scripts/pack_ysm.py ./my_pack ./Aria_v1.zip
 python3 scripts/delivery.py record ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
 python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1.zip --evidence ./aria_3view.png ./crops
 ```
 
-按[选人姿势与动态检查](references/ysm-three-view-review.md#selection-and-motion)对照日常眼型和展示循环，检查侧发是否挡住虹膜，从侧面核实持物接触。导出的 ZIP 和清单放在模型源目录外；修改素材后重做受影响的预览并生成新清单。
+按[选人姿势与动态检查](skills/ysm/references/ysm-three-view-review.md#selection-and-motion)对照日常眼型和展示循环，检查侧发是否挡住虹膜，从侧面核实持物接触。导出的 ZIP 和清单放在模型源目录外；修改素材后重做受影响的预览并生成新清单。
 
-按[系列精度与穿模复核](references/ysm-three-view-review.md#cast-and-clipping)同尺度比较可见细节，写明每项测了哪些部位和帧。帽饰提示会列出静态盒体相交数，檐边外观和运动仍需另查。公开示例遵循[官方模板与 MIT 素材来源规则](NOTICE.md#ysm-sources)。
+按[系列精度与穿模复核](skills/ysm/references/ysm-three-view-review.md#cast-and-clipping)同尺度比较可见细节，写明每项测了哪些部位和帧。帽饰提示会列出静态盒体相交数，檐边外观和运动仍需另查。公开示例遵循[官方模板与 MIT 素材来源规则](skills/ysm/NOTICE.md#ysm-sources)。
 
-**要更新已有实例？** 见 [YSM 覆盖安装流程](references/delivery.md#ysm-updates)。`scripts/update_ysm.py` 默认只预检。已获授权时用 `--apply` 备份并替换，再用 `--check` 回读实例、确认旧包名已退出。项目已约定自动覆盖时，在同一轮交付中完成这一步。安装完成不代表已通过游戏实测。
+**要更新已有实例？** 见 [YSM 覆盖安装流程](skills/ysm/references/delivery.md#ysm-updates)。`skills/ysm/scripts/update_ysm.py` 默认只预检。已获授权时用 `--apply` 备份并替换，再用 `--check` 回读实例、确认旧包名已退出。项目已约定自动覆盖时，在同一轮交付中完成这一步。安装完成不代表已通过游戏实测。
 
-### 4. 独立 WebGL 3D 与 MC 光影预览器（`viewer/index.html`）
+### 4. 独立 WebGL 3D 与 MC 光影预览器
 
-可选的[浏览器预览器](viewer/index.html) 会从 CDN 加载脚本，可预览 YSM ZIP 或模型与贴图。它用于辅助目检，不能代替目标引擎或客户端验收。
+可选的[浏览器预览器](skills/ysm/viewer/index.html) 会从 CDN 加载脚本，可预览 YSM ZIP 或模型与贴图。它用于辅助目检，不能代替目标引擎或客户端验收。
 
 ---
 
 ## 作为 Agent Skill 使用
 
-将本仓库克隆或配置到你的 AI Agent（Claude Code、Codex、Gemini CLI、Cursor 等）的技能目录中，Agent 读取根目录 [`SKILL.md`](./SKILL.md) 后会自动按目标格式路由到对应的通用 3D、Minecraft 3D JSON/实体/VFX 或 YSM 规范与审计脚本。
+- **安装整套工具：** 将完整仓库作为 `model-craft` 安装。[主技能](SKILL.md)负责通用 3D 和 Minecraft，需要制作 YSM 角色时再读取 [YSM 子技能](skills/ysm/SKILL.md)。只识别根入口的宿主也可通过该链接进入。
+- **只安装 YSM：** 把 [skills/ysm/](skills/ysm/) 整个目录作为 `ysm` 放入 Agent 的技能目录。进入该目录，使用它自己的 `requirements.txt`，按[子技能命令](skills/ysm/SKILL.md)运行即可，无需父仓库。
+- **已有工程：** 完整仓库保留根目录 `scripts/` 的命令与 Python 导入方式。新工程的 YSM 脚本、参考文档、素材、模板和预览器统一从 `skills/ysm/` 读取。通用清单工具共用子技能中的一份实现。
 
 ---
 
