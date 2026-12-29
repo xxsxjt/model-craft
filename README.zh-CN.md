@@ -120,6 +120,8 @@ python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1
 
 按[选人姿势与动态检查](references/ysm-three-view-review.md#selection-and-motion)对照日常眼型和展示循环，检查侧发是否挡住虹膜，从侧面核实持物接触。导出的 ZIP 和清单放在模型源目录外；修改素材后重做受影响的预览并生成新清单。
 
+按[系列精度与穿模复核](references/ysm-three-view-review.md#cast-and-clipping)同尺度比较可见细节，写明每项测了哪些部位和帧。帽饰提示会列出静态盒体相交数，檐边外观和运动仍需另查。公开示例遵循[官方模板与 MIT 素材来源规则](NOTICE.md#ysm-sources)。
+
 **要更新已有实例？** 见 [YSM 覆盖安装流程](references/delivery.md#ysm-updates)。`scripts/update_ysm.py` 默认只预检。已获授权时用 `--apply` 备份并替换，再用 `--check` 回读实例、确认旧包名已退出。项目已约定自动覆盖时，在同一轮交付中完成这一步。安装完成不代表已通过游戏实测。
 
 ### 4. 独立 WebGL 3D 与 MC 光影预览器（`viewer/index.html`）

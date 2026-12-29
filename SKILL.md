@@ -13,6 +13,7 @@ A universal, script-backed **3D modeling and asset-engineering Agent Skill** cov
 
 > All script, template, and reference paths below are relative to this skill's directory.
 > Updating the toolkit itself? Start with [AGENTS.md](AGENTS.md). Use [the delivery checklist](references/delivery.md) for every export.
+> Public YSM examples / 公开示例：only reuse material from verified official YSM templates or explicitly MIT-licensed YSM assets. Follow the [source policy](NOTICE.md#ysm-sources). Keep private motion data local; share the review method.
 
 ## Domain Router
 
@@ -26,6 +27,7 @@ Pick the workflow matching the user's target format or engine:
 | **New YSM character** | `references/ysm-architecture.md`, `references/animations-and-mods.md` | Choose a suitable authorized rig, build an original one, or try `scripts/generate_base_rig.py`. Bundled examples are optional references, not acceptance baselines. |
 | **YSM Existing Character / Three-View Refinement** | `references/ysm-three-view-review.md`, `references/troubleshooting.md` | Freeze a versioned copy, inspect front/side/back with front priority, preserve a protected list, rank likeness using one view-weighted rubric, then sample animation and first-person channels |
 | **YSM selection poses / 选人动作、眉眼、发束与持物** | [Pose and motion checks](references/ysm-three-view-review.md#selection-and-motion) | Compare the actual selection loop with idle. Check eye layers, screen occlusion, hair continuity, deliberate contacts and clipping separately. |
+| **YSM cast consistency & clipping / 系列精度、穿模与漏检** | [Compare and record coverage](references/ysm-three-view-review.md#cast-and-clipping) | Compare the actual packs at the same scale. Review seams, body clearance and visibility by part and motion, including transitions. Separate inherited issues from new ones. |
 | **YSM Audit / Fix / Scaffold / Render / Pack** | `references/ysm-architecture.md`, `references/animations-and-mods.md`, `references/ysm-three-view-review.md` | `scripts/audit_ysm.py`, `scripts/scaffold_animations.py`, `scripts/render_3view.py`, `scripts/pack_ysm.py` |
 | **YSM spell animation hooks** | `references/animations-and-mods.md` | `scripts/add_iss_hooks.py` on a working copy only |
 | **Any format: review and handoff** | `references/delivery.md` | `scripts/delivery.py` (record/verify); never substitute a file check for visual acceptance |
@@ -43,12 +45,13 @@ Pick the workflow matching the user's target format or engine:
 4. **Pivot-First Rigging & Layered Construction**:
    - Preserve authored pivot hierarchies (`.bbmodel` / armature joints) instead of flattening everything to world origin.
    - Keep inner geometry complete under any toggleable outer layer (hats, coats, skirts, armor).
-   - Split long skirts/coats into 4-quadrant dynamic panels (front/back/left/right) for anti-clipping physics.
+   - Articulate long garments where motion requires it. Preserve designed openings and keep continuous layers joined across the front, sides and back. Check both seam continuity and leg clearance.
 5. **Crisp Alpha vs Feathered VFX**:
    - Solid silhouettes (hair tips, cloth hems, foliage) use strict binary cutout (`alpha = 0` or `255`) to avoid z-sorting/alpha-halos and preserve opaque rendering speed.
    - Energy beams, slash arcs, and spell auras use soft `alpha -> 0` feathered edges so planes never read as hard cardboard quads.
 6. **Automated Audit + Visual Self-Inspection**: Always pass the matching CLI auditor with zero errors and visually inspect standalone orthographic views (or `viewer/index.html` for YSM) before delivering. For existing YSM characters, compare all three reference views and sampled action/first-person poses using `references/ysm-three-view-review.md`.
    - For dials or ordered rings, define the viewing side, zero mark and direction. Inspect the exported geometry in a front orthographic view after axis conversion. For a standard clock, place XII at the top, I upper right and XI upper left; check all remaining marks, spacing and glyph orientation. Confirm depth and occlusion from oblique and rear views.
+   - For moving rings or gears, check the exported transforms in all quadrants before changing segment lengths. Verify direction, phase, tooth-count ratio and clearance through a common cycle. Distinguish meshing teeth from nearby decorative arcs.
    - Investigate UV stretch warnings on representative faces. Compare face dimensions, UV spans, sampled pixels and the final view before changing intentional solid-color strips or shared texture regions.
 7. **Bind evidence to the final export**: Finish fixes before rendering. Record SHA-256 for source references, editable files, exported geometry, textures, animations and each preview. After a change, repeat affected checks and renders, refresh the manifest and rebuild the package. Verify archive paths, required members, CRCs and member hashes against the manifest. Store the final ZIP hash outside the archive.
 8. **Finish the requested handoff**: When the user or project already specifies automatic YSM replacement, apply it in the same delivery after verification. Back up the installed versions outside the active directory, replace the named packs even when filenames change, and read them back. Honor preview-only requests. Report exported, installed and client-tested states separately.

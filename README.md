@@ -120,6 +120,8 @@ python3 scripts/delivery.py verify ./my_pack ./review.json --ysm --zip ./Aria_v1
 
 For [selection poses and motion](references/ysm-three-view-review.md#selection-and-motion), compare the everyday eyes with the preview loop, check hair against the visible iris and verify prop contacts in depth. Keep export ZIPs and receipts outside the source tree. Re-render and create a new receipt after changes.
 
+For [cast consistency and clipping](references/ysm-three-view-review.md#cast-and-clipping), compare visible detail at the same scale and record exactly which parts and frames were checked. The hat warning reports static box overlaps; inspect the rim and motion separately. Public examples follow the [official-template / MIT asset policy](NOTICE.md#ysm-sources).
+
 **Updating an existing instance?** Follow the [YSM replacement workflow](references/delivery.md#ysm-updates). `scripts/update_ysm.py` plans by default. Use `--apply` for authorized updates with verified backups, then `--check` to confirm the installed bytes and retired names. A project with automatic replacement enabled should complete this step as part of delivery. Installation does not establish in-game compatibility.
 
 ### 4. Interactive WebGL Shader Previewer (`viewer/index.html`)

@@ -26,6 +26,55 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from delivery import files_under
+from render_3view import make_R_ysm
+
+
+def _hat_box(cube):
+    """Cube center, local axes and half widths in the shared bone frame."""
+    size = np.asarray(cube['size'], dtype=float)
+    center = np.asarray(cube['origin'], dtype=float) + size / 2
+    pivot = np.asarray(cube.get('pivot', center), dtype=float)
+    axes = make_R_ysm(cube.get('rotation') or [0, 0, 0])
+    half = size / 2 + (cube.get('inflate') or 0)
+    if not np.isfinite([center, pivot, half]).all():
+        raise ValueError('Non-finite hat cube')
+    if np.any(half <= 0):
+        return None  # A plane may still be visible; it has no solid volume to test.
+    return pivot + axes @ (center - pivot), axes, half
+
+
+def _hat_overlap(left, right):
+    """Positive-volume OBB overlap, excluding face contact within 1e-6 units."""
+    ca, a, ha = left
+    cb, b, hb = right
+    cross = np.cross(a.T[:, None, :], b.T[None, :, :]).reshape(9, 3)
+    axes = np.vstack((a.T, b.T, cross))
+    lengths = np.linalg.norm(axes, axis=1)
+    reach = np.abs(axes @ a) @ ha + np.abs(axes @ b) @ hb
+    gap = reach - np.abs(axes @ (ca - cb))
+    return np.all((lengths < 1e-10) | (gap > 1e-6 * lengths))
+
+
+def _hat_evidence(cubes, straight, diagonal):
+    """Bound pair work even for large imported models. Report incomplete coverage."""
+    total = len(straight) * len(diagonal)
+    angles = f'near-45 deg cube indices (zero-based): {diagonal[:8]} ({len(diagonal)} total)'
+    if total > 4096:
+        return f'{angles}; static overlap not tested ({total} pairs exceeds 4096)'
+    boxes = {i: _hat_box(cubes[i]) for i in straight + diagonal}
+    tested = hits = 0
+    samples = []
+    for i in straight:
+        for j in diagonal:
+            if boxes[i] is None or boxes[j] is None:
+                continue
+            tested += 1
+            if _hat_overlap(boxes[i], boxes[j]):
+                hits += 1
+                if len(samples) < 4:
+                    samples.append((i, j))
+    return (f'{angles}; static overlaps: {hits}/{tested} tested pairs; '
+            f'non-solid pairs skipped: {total - tested}; sample pairs (0, 45 deg): {samples}')
 
 
 def load_pack_files(path, stack):
@@ -86,6 +135,7 @@ def _audit_pack(path, auto_fix, stack):
     file_set = set(files)
     issues = []
     warnings = []
+    warning_display = {}
 
     # 1. ysm.json
     ysm_raw = read_bytes("ysm.json")
@@ -384,14 +434,19 @@ def _audit_pack(path, auto_fix, stack):
                     f"BLOCKY SHOE BRICK `{bn}`: found giant box {bricks[0]['size']} "
                     "(preserve sculpted curved toe, instep slope, arch, and slender heel instead of wrapping in one brick)."
                 )
-        # Gate C: 0-deg + 45-deg intersecting hat cubes (causes jagged gear-tooth edges)
+        # Gate C: keep the angle screen, but check geometry before reporting contact.
         if any(k in bn_l for k in ("hat", "beret")):
             y_rots = [abs((c.get("rotation") or [0, 0, 0])[1]) for c in cubes]
-            if any(abs(r - 45.0) < 2.0 for r in y_rots) and any(r < 2.0 for r in y_rots):
-                warnings.append(
-                    f"HAT 45-DEG INTERSECTION `{bn}`: overlapping 0° and 45° cubes create jagged star-gear edges "
-                    "(use clean stepped voxel tiers instead)."
-                )
+            straight = [i for i, angle in enumerate(y_rots) if angle < 2.0]
+            diagonal = [i for i, angle in enumerate(y_rots) if abs(angle - 45.0) < 2.0]
+            if straight and diagonal:
+                # Existing receipts compare the exact strings returned by audit_pack().
+                tag = f"HAT 45-DEG INTERSECTION `{bn}`: "
+                legacy = (tag + "overlapping 0° and 45° cubes create jagged star-gear edges "
+                          "(use clean stepped voxel tiers instead).")
+                warnings.append(legacy)
+                warning_display[legacy] = (tag + _hat_evidence(cubes, straight, diagonal)
+                                           + ". Inspect the visible rim separately.")
 
     glow_cnt = sum(1 for b in bones if b["name"].startswith("ysmGlow"))
     anim_slots = sorted(anim_map.keys())
@@ -409,7 +464,7 @@ def _audit_pack(path, auto_fix, stack):
     print(f"  Animations: slots={anim_slots} | defined={len(defined_anim_names)} | controllers={ctrl_cnt} | wheel_buttons={btns}")
     print(f"  YSM 2.5+  : projectiles={proj_cnt}, vehicles={veh_cnt}, i18n={len(lang_files)} ({lang_files})")
     for w in warnings:
-        print(f"  [WARN]  {w}")
+        print(f"  [WARN]  {warning_display.get(w, w)}")
     for e in issues:
         print(f"  [ERROR] {e}")
     if not issues:

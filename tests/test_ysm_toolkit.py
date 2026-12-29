@@ -83,6 +83,38 @@ def make_synthetic_pack(root_dir, include_mirror_bug=False, include_orphan=False
 
 
 class TestYsmToolkit(unittest.TestCase):
+    def test_hat_angle_screen_distinguishes_static_contact_from_appearance(self):
+        with tempfile.TemporaryDirectory() as td:
+            make_synthetic_pack(td)
+            path = os.path.join(td, 'models', 'main.json')
+            with open(path, encoding='utf-8') as stream:
+                model = json.load(stream)
+            bones = model['minecraft:geometry'][0]['bones']
+            base = {'origin': [-1, -1, -1], 'size': [2, 2, 2], 'uv': [0, 0]}
+            angled = dict(base, rotation=[0, -45, 0])
+            # One distant box, an overlapping AABB with a separating diagonal,
+            # tangent faces, positive volume after inflation, and a flat decal.
+            cubes = [base, dict(angled, origin=[200, 0, 0]),
+                     dict(angled, origin=[1, -1, 1]), dict(angled, origin=[-1, 1, -1]),
+                     dict(angled, origin=[-1, 1, -1], inflate=0.125),
+                     dict(angled, size=[2, 0, 2])]
+            bones.append({'name': 'Hat', 'parent': 'UpperBody', 'cubes': cubes})
+            # A positive Y rotation around a remote pivot moves this box away.
+            bones.append({'name': 'Beret', 'parent': 'UpperBody', 'cubes': [
+                base, dict(base, rotation=[0, 45, 0], pivot=[12, 0, 0])]})
+            with open(path, 'w', encoding='utf-8') as stream:
+                json.dump(model, stream)
+            res = subprocess.run([sys.executable, os.path.join(SCRIPTS_DIR, 'audit_ysm.py'), td],
+                                 capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            alerts = [line for line in res.stdout.splitlines() if 'HAT 45-DEG INTERSECTION' in line]
+            self.assertEqual(len(alerts), 2)
+            self.assertIn('static overlaps: 1/4 tested pairs', alerts[0])
+            self.assertIn('non-solid pairs skipped: 1', alerts[0])
+            self.assertIn('[(0, 4)]', alerts[0])
+            self.assertIn('static overlaps: 0/1 tested pairs', alerts[1])
+            self.assertNotIn('create jagged', res.stdout)
+
     def test_all_asset_templates_valid_json(self):
         json_files = [f for f in os.listdir(ASSETS_DIR) if f.endswith(".json")]
         self.assertGreaterEqual(len(json_files), 6)

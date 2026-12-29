@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- [Cast and clipping review](references/ysm-three-view-review.md#cast-and-clipping): compare pixel scale, verify garment seams and moving attachments, and record visibility and contact coverage per motion.
+- [YSM example sourcing rules and pinned official template references](NOTICE.md#ysm-sources), with asset-level licensing and attribution checks.
 - [YSM selection and motion review](references/ysm-three-view-review.md#selection-and-motion) for per-character baselines, eye layers, blinks, projected hair occlusion, attachments and held props.
 - [Verified YSM instance updates](references/delivery.md#ysm-updates) with `scripts/update_ysm.py`: plan exact ZIP replacements, back up the batch, handle renamed packs, roll back failed switches and check the installed copies.
 - A model-neutral maintainer guide, bilingual quick starts, pull request checklist and cross-platform CI for the synthetic tests and documentation contracts.
@@ -17,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - YSM packaging now requires a directory and an external `.zip` destination. It verifies the staged archive and re-audits its contents before publishing. Existing `--auto-fix` and `--force` flags remain opt-in.
 
 ### Fixed
+- The YSM hat warning now prints static same-bone overlap counts and example cube pairs instead of inferring a jagged rim from two angles alone. The Python warning strings used by existing receipts are preserved.
 - Missing secondary YSM textures, empty skeletons, invalid OBJ indices and glTF meshes without primitives no longer pass silently. Minecraft JSON UV warnings account for face rotation and identify sample faces.
 
 ## [1.4.0] - 2026-12-15

@@ -7,6 +7,7 @@ Use this file when **changing the repository**. To **make an asset**, follow [SK
 1. Read the request, `git status --short --branch` and the relevant row below. Keep existing edits intact. Reproduce a bug with a synthetic example before changing behavior.
 2. Use the smallest applicable rule. Preserve user constraints, formats and existing CLI names. Sample rigs are choices, not requirements. Never suppress an audit finding to make a sample pass.
 3. Match the repository's bilingual public documentation. Keep detailed procedures in one reference and link to it rather than copying it into every entry point.
+4. Before transferring a YSM example or motion into the Skill, check the [source policy](NOTICE.md#ysm-sources). Keep private assets and their derived tracks out of examples, fixtures and generators. Document the general check instead.
 
 | Change | Primary files | Check |
 | --- | --- | --- |

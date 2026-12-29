@@ -95,6 +95,35 @@ Review the **packed** animation over a full cycle, including the wrap. Compare e
 
 中文速记：逐人锁定底稿和参考姿势。眉眼先分清光照、固定压眉、眼层和侧发遮挡，再查眨眼和循环。发型轮廓、发片接缝、身体穿插、背饰挂点与离背间距分别验收。区分持物应接触的位置和必须避让的部位；按动作记录仍存在的问题。
 
+<a id="cast-and-clipping"></a>
+### Cast consistency and clipping / 系列精度与穿模复核
+
+**Compare what ships.** Reopen the selected reference and candidate ZIPs. If an installed copy is the baseline, match its digest first. Record these comparisons independently:
+
+- **Rig and motion:** Compare scale, named bones, parents, pivots and visible geometry. Then compare slot paths, controller states, clip names, resolved tracks and secondary-motion inputs. Count shared files once even if registered under multiple aliases. A matching bone count or shared clip name does not establish equal behavior. The same motion can put a wider sleeve through an accessory.
+- **Visible detail:** Compare the same camera, pose, ground line and output size, including the intended small display size. Inspect the narrowest visible lines, spacing, color clusters and silhouette steps. Count the entire component subtree separately from the whole model and first-person rig. Compare parts at the same scale before changing either the model size or texture resolution. For a marked detail, hide one candidate layer at a time and match the changed pixels to the marked area before editing.
+
+**Write the expected relationship first.** A part can need contact at one end and clearance at the other. Test the actual solid pieces, excluding hidden locators and inactive layers. A geometry test cannot tell whether a face is transparent or hidden by another layer.
+
+| Relationship | What to inspect | Common false pass |
+| --- | --- | --- |
+| Attachments and toggles | Check each independent stem against its actual seat in every relevant pose. Check the hidden state, then restore all layers. | A neighboring decoration touches the base while the stem floats. |
+| Headwear and hair | In hat-local coordinates, inspect the crown from above without trim hiding the roots. Check the underside and outer edge separately. Restore the complete outfit and inspect raised arms too. | No hair through the crown, but a hand passes through the brim. |
+| Continuous garments | Mark open and closed layers. Isolate the lining. Check the waist, each vertical join, adjacent folds and both side seams through bending and turns. | Clearing the knee creates a slit in a previously closed layer. |
+| Knees, leggings and footwear | Check joint continuity during flexion, then test the first panel below the waist as well as lower panels against legs, stockings and footwear. Record hip joins separately. | A static overlap hides a bend gap, or one leg accessory never enters the test set. |
+| Visible layer order | Compare depth inside the projected garment, not bare legs outside the hem. For flicker, track which surface is nearest at the same material points across neighboring frames. | An opaque outer layer hides an inner gap, or two nearly coplanar faces exchange order without a large penetration. |
+| Arms, props and effects | Test both sleeves against each other, face, hair, equipment and clothing. Check the effect separately from the arm. Verify the first-person mesh and its own tracks. | A clear palm or a visible hand says nothing about a cuff, a sightline or an external item mesh. |
+
+**Trace a hat warning.** `audit_ysm.py` keeps the `HAT 45-DEG INTERSECTION` warning for mixed near-zero and near-45° local Y angles on the same hat/beret bone. The console lists zero-based indices and static solid-box overlaps using the renderer's cube rotations, pivots and inflation. Face contact within `1e-6` model units does not count. Flat or collapsed pairs are listed as skipped; over 4,096 candidate pairs the geometry check is explicitly untested. Child bones, hair, cutouts and the visible silhouette are outside this test. Overlap inside a band may be intentional. The Python return value retains the historical warning strings for receipt comparison; use the printed evidence for diagnosis.
+
+**Check time as well as pose.** Replay the packed data. Include rest, reversals, starts/stops, pitch and yaw, locomotion, riding, water, climbing, action-wheel clips, held layers, integrations and first-person states where present. Test both directions of relevant transitions with inertia active. Inspect the entire short blend, not just endpoints and angle extrema: the worst frame can precede peak rotation. For a controller conflict, compare the combined result to isolated layers. Label any simulated blend or override as a hypothesis until reproduced in the client.
+
+**Record coverage per pair and scenario.** Keep a private sheet with the pack digest, rig, display state, clip or transition, active layers, camera, sample rate and window, tested parts, expected relationship, tolerance, affected/tested frames, worst frame and cube IDs, depth or exposed pixels, and actual visual finding. Count the union of affected frames within a scenario; never sum overlapping pair counts. Label sampled, skipped, unsupported and untested cases. A frame count without the tested pair and denominator is not a clearance claim.
+
+Reopen the worst frame and its neighbors with the original texture, an oblique view and a temporary part-ID tint that preserves cutouts and depth. Compare the same input on the reference. Mark **inherited**, **new** or **inconclusive**, and distinguish hidden contact, visible clipping and intended overlap. After a fix, rerun the failing range, adjacent transitions and protected checks. Publish only the general method or material permitted by the [YSM source policy](../NOTICE.md#ysm-sources).
+
+**中文操作要点：** 用实包比骨名、父子关系、轴心和实际轨道；同尺寸看最细线宽、符号密度和轮廓台阶，局部块数不能代表整个人物。先列出必须接合、必须避让、允许贴合的部件。逐根查挂点，帽顶与帽檐分查；内裙单独看横纵接缝，再查裙腿相交与遮挡顺序。短切换逐帧扫，不能只取首尾和俯仰极值。记录动作、叠加层、时窗、帧率、对象、阈值、命中帧并集与分母、最坏帧、深度及画面。以旧版同帧对照区分继承问题与新增问题。离线未加载的物品、控制器状态和实机效果明确列为未验证。
+
 ## 7. Mark Evidence Level Honestly
 
 Keep separate results for (a) JSON/UV/bone/controller audits, (b) offline orthographic and animation-pose previews, and (c) Minecraft/YSM in-game verification. Offline previews cannot confirm runtime blending, mod controller behavior, held-item attachment, or physics. Record the exact game/YSM/mod versions and screenshots for any in-game claim; otherwise label that item “not game-tested.”
